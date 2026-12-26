@@ -1,0 +1,293 @@
+namespace ui_web
+
+priv fn sample_guide() -> GuideSpec {
+    GuideSpec {
+        slug: "pack-carry-on"
+        title: "How to pack a carry-on in 3 steps"
+        meta_desc: "A concise checklist to stay under cabin weight limits."
+        category: "Travel Guide"
+        reading_min: 4
+        updated_iso: "2026-12-26"
+        hero_img: "/img/carry-on.webp"
+        hero_alt: "Compact carry-on bag packed neatly"
+        tldr: ["Weigh the empty bag first.", "Roll soft layers to save space.", "Keep electronics on top."]
+        steps: [
+            GuideStep {
+                title: "Check airline limits"
+                body: "Confirm dimensions and weight before picking a bag."
+                tip: "Allow 0.5 kg margin for airport scales."
+            },
+            GuideStep {
+                title: "Group items by weight"
+                body: "Place dense items near the wheels for balance."
+                tip: ""
+            },
+            GuideStep {
+                title: "Pack quick-access pouch"
+                body: "Store charger, passport, and liquids at the top."
+                tip: "Use a clear 1 L pouch."
+            },
+        ]
+        tool_cta_title: "Check your bag size"
+        tool_cta_desc: "Verify cabin dimensions in seconds."
+        tool_cta_label: "Open bag checker"
+        tool_cta_href: "/tools/bag-check"
+        extra_html: "<div class=\"apple-table-wrap\"><table><thead><tr><th>Zone</th><th>Limit</th></tr></thead><tbody><tr><td>Cabin</td><td class=\"num\">55x40x20 cm</td></tr></tbody></table></div>"
+        faqs: [
+            GuideFaq {
+                question: "Do wheels count toward height?"
+                answer: "Yes, airlines measure exterior height including wheels and handles."
+            },
+            GuideFaq {
+                question: "Can I carry a laptop separately?"
+                answer: "Only if your fare includes a personal item under the seat."
+            },
+        ]
+    }
+}
+
+test "html_escape handles all five HTML metacharacters" {
+    let raw = "<script>alert(\"x\" & 'y')</script>"
+    let escaped = html_escape(raw)
+    assert escaped == "&lt;script&gt;alert(&quot;x&quot; &amp; &#39;y&#39;)&lt;/script&gt;"
+    assert !std.text.contains(escaped, "<script>")
+    assert html_escape("") == ""
+}
+
+test "safe_href blocks dangerous schemes and preserves safe links" {
+    assert safe_href("/tools/check") == "/tools/check"
+    assert safe_href("#faq") == "#faq"
+    assert safe_href("?tab=saved") == "?tab=saved"
+    assert safe_href("https://example.org/guide?a=1&b=2") == "https://example.org/guide?a=1&amp;b=2"
+    assert safe_href("mailto:hello@example.org") == "mailto:hello@example.org"
+    assert safe_href("guides/intro") == "guides/intro"
+    assert safe_href("javascript:alert(1)") == "#"
+    assert safe_href("  JaVaScRiPt:alert(1)") == "#"
+    assert safe_href("data:text/html,<script>alert(1)</script>") == "#"
+    assert safe_href("vbscript:msgbox(1)") == "#"
+    assert safe_href("") == "#"
+}
+
+test "css_stylesheet emits light, dark, accessibility, and preset tokens" {
+    let blue = apple_blue("Acme", "A")
+    let css = css_stylesheet(blue)
+    assert std.text.contains(css, "#F5F5F7")
+    assert std.text.contains(css, "#FFFFFF")
+    assert std.text.contains(css, "#E8E8ED")
+    assert std.text.contains(css, "#1D1D1F")
+    assert std.text.contains(css, "#515154")
+    assert std.text.contains(css, "@media (prefers-color-scheme:dark)")
+    assert std.text.contains(css, "html[data-theme=\"dark\"]")
+    assert std.text.contains(css, "html[data-theme=\"light\"]")
+    assert std.text.contains(css, "#161618")
+    assert std.text.contains(css, "#1C1C1E")
+    assert std.text.contains(css, "#2C2C2E")
+    assert std.text.contains(css, "#B0B0B8")
+    assert std.text.contains(css, "#0066CC")
+    assert std.text.contains(css, "#64B5FF")
+    assert std.text.contains(css, "--ui-accent-ink:#0A0A0C")
+    assert std.text.contains(css, "tabular-nums")
+    assert std.text.contains(css, "min-height:44px")
+    assert std.text.contains(css, "min-height:48px")
+    assert std.text.contains(css, "backdrop-filter:saturate(180%) blur(20px)")
+    assert std.text.contains(css, "prefers-reduced-motion:reduce")
+    assert std.text.contains(css, ".apple-dropzone")
+    assert std.text.contains(css, ".apple-stepper")
+    assert std.text.contains(css, ".apple-cta-card")
+    assert std.text.contains(css, ".apple-callout")
+    assert std.text.contains(css, ".apple-faq")
+    assert std.text.contains(css, ".apple-user-chip")
+    assert std.text.contains(css, ".apple-saved-bar")
+    assert std.text.contains(css, ".apple-table-wrap")
+    assert std.text.len(css) < 14000
+
+    let indigo = css_stylesheet(apple_indigo("Indigo", "I"))
+    let coral = css_stylesheet(apple_coral("Coral", "C"))
+    let teal = css_stylesheet(apple_teal("Teal", "T"))
+    assert std.text.contains(indigo, "#4F46E5")
+    assert std.text.contains(indigo, "#A5B4FC")
+    assert std.text.contains(coral, "#BF3526")
+    assert std.text.contains(coral, "#FF8F80")
+    assert std.text.contains(teal, "#0E7474")
+    assert std.text.contains(teal, "#5EEAD4")
+}
+
+test "css_stylesheet rejects injected CSS color strings" {
+    let evil = custom_theme(
+        "Evil",
+        "E",
+        "red;}</style><script>alert(1)</script>",
+        "url(https://evil.example)",
+        "#12",
+        "javascript:1",
+        "#GGGGGG",
+        "expression(x)",
+    )
+    let css = css_stylesheet(evil)
+    assert !std.text.contains(css, "<script>")
+    assert !std.text.contains(css, "url(")
+    assert !std.text.contains(css, "expression(")
+    assert std.text.contains(css, "--ui-accent:#0066CC")
+    assert std.text.contains(css, "--ui-accent:#64B5FF")
+}
+
+test "theme_toggle_js is small and has no inline handler markup" {
+    let js = theme_toggle_js()
+    assert std.text.len(js) < 600
+    assert std.text.contains(js, "data-theme")
+    assert std.text.contains(js, "localStorage")
+    assert std.text.contains(js, "data-theme-toggle")
+    assert !std.text.contains(js, "<script")
+}
+
+test "render_navbar handles hidden, signed-out, and signed-in auth slots" {
+    let theme = apple_blue("DocKit", "D")
+    let links: Vec<NavLink> = [
+        NavLink { label: "Tools", href: "/tools", active: true },
+        NavLink { label: "Guides", href: "/guides", active: false },
+    ]
+    let hidden_html = render_navbar(theme, links, .Hidden)
+    assert std.text.contains(hidden_html, "DocKit")
+    assert std.text.contains(hidden_html, "aria-current=\"page\"")
+    assert !std.text.contains(hidden_html, "apple-auth-btn")
+    assert !std.text.contains(hidden_html, "apple-user-chip")
+
+    let out_html = render_navbar(theme, links, .SignInButton { href: "/login", label: "Sign in" })
+    assert std.text.contains(out_html, "class=\"apple-auth-btn\"")
+    assert std.text.contains(out_html, "href=\"/login\"")
+    assert std.text.contains(out_html, ">Sign in</a>")
+
+    let in_html = render_navbar(
+        theme,
+        links,
+        .SignedIn {
+            name: "Elena"
+            email: "elena@example.org"
+            avatar_initial: "E"
+            saved_count: 7
+            logout_href: "/logout"
+        },
+    )
+    assert std.text.contains(in_html, "class=\"apple-user-chip\"")
+    assert std.text.contains(in_html, "Elena")
+    assert std.text.contains(in_html, "elena@example.org")
+    assert std.text.contains(in_html, "7 saved")
+    assert std.text.contains(in_html, "href=\"/logout\"")
+}
+
+test "components escape untrusted XSS payloads across all dynamic fields" {
+    let xss = "<img src=x onerror=alert(1)>"
+    let evil_theme = apple_coral(xss, "<b>")
+    let links: Vec<NavLink> = [NavLink { label: xss.clone(), href: "javascript:alert(1)", active: false }]
+    let nav = render_navbar(
+        evil_theme,
+        links,
+        .SignedIn {
+            name: xss.clone()
+            email: "\" onmouseover=\"alert(1)"
+            avatar_initial: xss.clone()
+            saved_count: 1
+            logout_href: "javascript:alert(2)"
+        },
+    )
+    assert !std.text.contains(nav, "<img")
+    assert !std.text.contains(nav, "<b>")
+    assert !std.text.contains(nav, "javascript:")
+    assert std.text.contains(nav, "&lt;img src=x onerror=alert(1)&gt;")
+
+    let hero = render_hero(xss, xss, xss)
+    assert !std.text.contains(hero, "<img")
+    let cta = render_cta_card(xss, xss, xss, xss, "javascript:evil()")
+    assert !std.text.contains(cta, "<img")
+    assert !std.text.contains(cta, "javascript:")
+    assert std.text.contains(cta, "href=\"#\"")
+
+    let callout = render_callout("warn", xss, xss)
+    assert std.text.contains(callout, "is-warn")
+    assert std.text.contains(callout, "!")
+    assert !std.text.contains(callout, "<img")
+
+    let saved = render_saved_bar(xss, xss)
+    assert !std.text.contains(saved, "<img")
+    assert std.text.contains(saved, "data-saved-bar")
+}
+
+test "render_cta_card links cleanly to tool destination" {
+    let html = render_cta_card("Fast tool", "Resize PDF", "Trim margins losslessly.", "Launch tool", "/tools/crop")
+    assert std.text.contains(html, "class=\"apple-cta-card\"")
+    assert std.text.contains(html, "class=\"btn-primary\"")
+    assert std.text.contains(html, "href=\"/tools/crop\"")
+    assert std.text.contains(html, "Launch tool")
+}
+
+test "GuideSpec HTML and JSON-LD stay consistent across Article, HowTo, FAQPage, and BreadcrumbList" {
+    let spec = sample_guide()
+    let url = "https://example.org/guides/pack-carry-on"
+    let html = render_guide_article(spec, url, "PackLab")
+    let ld = render_guide_jsonld(spec, url, "PackLab")
+
+    // HTML includes hero, TL;DR, all 3 steps, mid + bottom CTAs, extra_html, and FAQs
+    assert std.text.contains(html, "How to pack a carry-on in 3 steps")
+    assert std.text.contains(html, "Weigh the empty bag first.")
+    assert std.text.contains(html, "Check airline limits")
+    assert std.text.contains(html, "Group items by weight")
+    assert std.text.contains(html, "Pack quick-access pouch")
+    assert std.text.contains(html, "href=\"/tools/bag-check\"")
+    assert std.text.contains(html, "55x40x20 cm")
+    assert std.text.contains(html, "<details class=\"apple-faq\">")
+    assert std.text.contains(html, "Do wheels count toward height?")
+    assert std.text.count(html, "class=\"apple-cta-card\"") == 2
+
+    // JSON-LD emits Article, HowTo, FAQPage, BreadcrumbList with identical content
+    assert std.text.contains(ld, "<script type=\"application/ld+json\">")
+    assert std.text.contains(ld, "\"@type\":\"Article\"")
+    assert std.text.contains(ld, "\"@type\":\"HowTo\"")
+    assert std.text.contains(ld, "\"@type\":\"HowToStep\",\"position\":1,\"name\":\"Check airline limits\"")
+    assert std.text.contains(ld, "\"@type\":\"HowToStep\",\"position\":2,\"name\":\"Group items by weight\"")
+    assert std.text.contains(ld, "\"@type\":\"HowToStep\",\"position\":3,\"name\":\"Pack quick-access pouch\"")
+    assert std.text.contains(ld, "\"@type\":\"FAQPage\"")
+    assert std.text.contains(ld, "Do wheels count toward height?")
+    assert std.text.contains(ld, "Can I carry a laptop separately?")
+    assert std.text.contains(ld, "\"@type\":\"BreadcrumbList\"")
+    assert std.text.contains(ld, "https://example.org")
+    assert std.text.contains(ld, "</script>")
+}
+
+test "render_guide_jsonld prevents script breakout and escapes quotes" {
+    let spec = GuideSpec {
+        slug: "xss"
+        title: "Title </script><script>alert(1)</script> \"quoted\""
+        meta_desc: "Line1\nLine2"
+        category: "Cat & More"
+        reading_min: 0
+        updated_iso: "2026-12-26"
+        hero_img: ""
+        hero_alt: ""
+        tldr: []
+        steps: [
+            GuideStep {
+                title: "</script>"
+                body: "Body with \\ backslash"
+                tip: ""
+            },
+        ]
+        tool_cta_title: ""
+        tool_cta_desc: ""
+        tool_cta_label: ""
+        tool_cta_href: ""
+        extra_html: ""
+        faqs: [
+            GuideFaq {
+                question: "Is <b>safe</b>?"
+                answer: "Yes & always."
+            },
+        ]
+    }
+    let ld = render_guide_jsonld(spec, "https://example.org/g", "Brand")
+    assert std.text.count(ld, "</script>") == 1
+    assert std.text.contains(ld, "\\u003c/script\\u003e")
+    assert std.text.contains(ld, "\\\"quoted\\\"")
+    assert std.text.contains(ld, "Line1\\nLine2")
+    assert std.text.contains(ld, "\\\\ backslash")
+    assert std.text.contains(ld, "\"PT1M\"")
+}

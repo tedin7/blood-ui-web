@@ -1,0 +1,10 @@
+/// `ui_web`: pure-Blood Apple-inspired SSR web design system with WCAG-verified
+/// light/dark themes, cognitive-ergonomics layout rules, XSS-safe HTML helpers,
+/// and drift-free `GuideSpec` HTML + JSON-LD rendering.
+/// Pure Blood: `caps: []`, zero `unsafe`, zero FFI, zero external dependencies.
+Package {
+    name: "ui_web"
+    version: "0.1.0"
+    src: "src"
+    caps: []
+}

@@ -1,0 +1,560 @@
+/// XSS-safe SSR HTML component helpers and drift-free `GuideSpec` HTML +
+/// JSON-LD emitters for `ui_web`.
+namespace ui_web
+
+/// A single navigation link rendered inside `render_navbar`.
+@derive(Eq, Show)
+pub struct NavLink {
+    pub label: str
+    pub href: str
+    pub active: bool
+}
+
+/// Authentication slot rendered in the trailing action area of the navbar.
+@derive(Eq, Show)
+pub enum AuthSlot {
+    Hidden,
+    SignInButton { href: str, label: str },
+    SignedIn { name: str, email: str, avatar_initial: str, saved_count: i64, logout_href: str },
+}
+
+/// A single editorial step inside a `GuideSpec`.
+@derive(Eq, Show)
+pub struct GuideStep {
+    pub title: str
+    pub body: str
+    pub tip: str
+}
+
+/// A single collapsible Q&A entry inside a `GuideSpec`.
+@derive(Eq, Show)
+pub struct GuideFaq {
+    pub question: str
+    pub answer: str
+}
+
+/// Single source of truth for both the SSR HTML guide article and its matching
+/// Schema.org `Article` + `HowTo` + `FAQPage` + `BreadcrumbList` JSON-LD.
+///
+/// Security note: every field except `extra_html` is automatically HTML- or
+/// JSON-escaped. `extra_html` is inserted verbatim for trusted, pre-escaped
+/// rich editorial fragments (e.g., comparison tables).
+pub struct GuideSpec {
+    pub slug: str
+    pub title: str
+    pub meta_desc: str
+    pub category: str
+    pub reading_min: i64
+    pub updated_iso: str
+    pub hero_img: str
+    pub hero_alt: str
+    pub tldr: Vec<str>
+    pub steps: Vec<GuideStep>
+    pub tool_cta_title: str
+    pub tool_cta_desc: str
+    pub tool_cta_label: str
+    pub tool_cta_href: str
+    pub extra_html: str
+    pub faqs: Vec<GuideFaq>
+}
+
+/// Escapes `&`, `<`, `>`, `"`, and `'` for safe HTML text and quoted attributes.
+pub fn html_escape(s: str) -> str {
+    let n = std.text.len(s)
+    let out = std.bytes.Bytes.new()
+    out.reserve(n)
+    for i in 0..n {
+        let b = std.text.byte(s, i)
+        if b == '&' {
+            out.push_str("&amp;")
+        } else if b == '<' {
+            out.push_str("&lt;")
+        } else if b == '>' {
+            out.push_str("&gt;")
+        } else if b == '"' {
+            out.push_str("&quot;")
+        } else if b == '\'' {
+            out.push_str("&#39;")
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.into_str_lossy()
+}
+
+/// Escapes a string for safe inclusion inside a double-quoted JSON-LD literal
+/// embedded in a `<script type="application/ld+json">` tag.
+/// Escapes `<` and `>` as `\u003c`/`\u003e` so `</script>` cannot break out.
+priv fn json_escape(s: str) -> str {
+    let n = std.text.len(s)
+    let out = std.bytes.Bytes.new()
+    out.reserve(n)
+    for i in 0..n {
+        let b = std.text.byte(s, i)
+        if b == '"' {
+            out.push_str("\\\"")
+        } else if b == '\\' {
+            out.push_str("\\\\")
+        } else if b == '\n' {
+            out.push_str("\\n")
+        } else if b == '\r' {
+            out.push_str("\\r")
+        } else if b == '\t' {
+            out.push_str("\\t")
+        } else if b == '<' {
+            out.push_str("\\u003c")
+        } else if b == '>' {
+            out.push_str("\\u003e")
+        } else if b == '&' {
+            out.push_str("\\u0026")
+        } else if b < 32 {
+            out.push_str("\\u00")
+            out.push_hex(b.to_u64(), 2, .Lower)
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.into_str_lossy()
+}
+
+/// Returns true if `s` starts with ASCII `prefix` ignoring case.
+priv fn starts_with_ci(s: str, from: u64, prefix: str) -> bool {
+    let sl = std.text.len(s)
+    let pl = std.text.len(prefix)
+    if from > sl || sl - from < pl {
+        return false
+    }
+    for i in 0..pl {
+        let a = std.text.byte(s, from + i)
+        let b = std.text.byte(prefix, i)
+        let la = if a >= 'A' && a <= 'Z' { a + 32 } else { a }
+        let lb = if b >= 'A' && b <= 'Z' { b + 32 } else { b }
+        if la != lb {
+            return false
+        }
+    }
+    true
+}
+
+/// Sanitizes an `href`/`src` URL by rejecting dangerous schemes (`javascript:`,
+/// `data:`, `vbscript:`) and HTML-escaping the surviving value.
+pub fn safe_href(raw: str) -> str {
+    let n = std.text.len(raw)
+    let start: u64 = 0
+    while start < n && std.text.byte(raw, start) <= 32 {
+        start = start + 1
+    }
+    if start >= n {
+        return "#"
+    }
+    let first = std.text.byte(raw, start)
+    if first == '/' || first == '#' || first == '?' {
+        return html_escape(raw)
+    }
+    if starts_with_ci(raw, start, "https://")
+        || starts_with_ci(raw, start, "http://")
+        || starts_with_ci(raw, start, "mailto:")
+    {
+        return html_escape(raw)
+    }
+    // Allow relative paths that do not introduce a scheme before `/`, `?`, or `#`.
+    let has_colon = for i in start..n {
+        let b = std.text.byte(raw, i)
+        if b == '/' || b == '?' || b == '#' {
+            break false
+        }
+        if b == ':' {
+            break true
+        }
+    } else {
+        false
+    }
+    if has_colon {
+        return "#"
+    }
+    html_escape(raw)
+}
+
+/// Extracts the origin (`https://host`) from a canonical URL for BreadcrumbList
+/// Home links; falls back to `"/"` if no scheme+host is present.
+priv fn origin_of(url: str) -> str {
+    let n = std.text.len(url)
+    let scheme_end: u64 = if starts_with_ci(url, 0, "https://") {
+        8
+    } else if starts_with_ci(url, 0, "http://") {
+        7
+    } else {
+        return "/"
+    }
+    let end = for i in scheme_end..n {
+        let b = std.text.byte(url, i)
+        if b == '/' || b == '?' || b == '#' {
+            break i
+        }
+    } else {
+        n
+    }
+    if end == scheme_end {
+        return "/"
+    }
+    let out = std.bytes.Bytes.new()
+    out.push_str_range(url, 0, end)
+    out.into_str_lossy()
+}
+
+/// Renders the sticky frosted-glass navbar with brand mark, links, theme toggle,
+/// and authentication slot.
+pub fn render_navbar(theme: ThemeConfig, links: Vec<NavLink>, auth: AuthSlot) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<header class=\"apple-nav\"><nav class=\"apple-nav-inner\" aria-label=\"Primary\">")
+    out.push_str("<a class=\"apple-brand\" href=\"/\"><span class=\"apple-brand-mark\" aria-hidden=\"true\">")
+    out.push_str(html_escape(theme.brand_mark))
+    out.push_str("</span><span>")
+    out.push_str(html_escape(theme.brand_name))
+    out.push_str("</span></a>")
+
+    out.push_str("<div class=\"apple-nav-links\">")
+    for i in 0..links.len() {
+        let link = links[i]
+        out.push_str("<a class=\"apple-nav-link")
+        if link.active {
+            out.push_str(" is-active\" aria-current=\"page")
+        }
+        out.push_str("\" href=\"")
+        out.push_str(safe_href(link.href))
+        out.push_str("\">")
+        out.push_str(html_escape(link.label))
+        out.push_str("</a>")
+    }
+    out.push_str("</div>")
+
+    out.push_str("<div class=\"apple-nav-actions\">")
+    out.push_str("<button type=\"button\" class=\"apple-theme-btn\" data-theme-toggle aria-label=\"Toggle color theme\" aria-pressed=\"false\">Theme</button>")
+    match auth {
+        .Hidden => {}
+        .SignInButton { href, label } => {
+            out.push_str("<a class=\"apple-auth-btn\" href=\"")
+            out.push_str(safe_href(href))
+            out.push_str("\">")
+            out.push_str(html_escape(label))
+            out.push_str("</a>")
+        }
+        .SignedIn { name, email, avatar_initial, saved_count, logout_href } => {
+            out.push_str("<div class=\"apple-user-chip\" title=\"")
+            out.push_str(html_escape(email))
+            out.push_str("\"><span class=\"apple-avatar\" aria-hidden=\"true\">")
+            out.push_str(html_escape(avatar_initial))
+            out.push_str("</span><span class=\"apple-user-meta\"><span class=\"apple-user-name\">")
+            out.push_str(html_escape(name))
+            out.push_str("</span><span class=\"apple-user-sub num\">")
+            out.push_i64(saved_count)
+            out.push_str(" saved</span></span><a class=\"apple-logout\" href=\"")
+            out.push_str(safe_href(logout_href))
+            out.push_str("\">Sign out</a></div>")
+        }
+    }
+    out.push_str("</div></nav></header>")
+    out.into_str_lossy()
+}
+
+/// Renders a crisp Apple-style page hero with eyebrow pill, headline, and lead.
+pub fn render_hero(eyebrow: str, title: str, lead: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<section class=\"apple-hero\">")
+    if std.text.len(eyebrow) > 0 {
+        out.push_str("<span class=\"ui-eyebrow\">")
+        out.push_str(html_escape(eyebrow))
+        out.push_str("</span>")
+    }
+    out.push_str("<h1>")
+    out.push_str(html_escape(title))
+    out.push_str("</h1>")
+    if std.text.len(lead) > 0 {
+        out.push_str("<p class=\"apple-hero-lead\">")
+        out.push_str(html_escape(lead))
+        out.push_str("</p>")
+    }
+    out.push_str("</section>")
+    out.into_str_lossy()
+}
+
+/// Renders an elevated tinted Tool CTA card with a 48px primary pill button.
+pub fn render_cta_card(
+    eyebrow: str,
+    title: str,
+    description: str,
+    button_label: str,
+    href: str,
+) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<aside class=\"apple-cta-card\"><div class=\"apple-cta-copy\">")
+    if std.text.len(eyebrow) > 0 {
+        out.push_str("<span class=\"ui-eyebrow\">")
+        out.push_str(html_escape(eyebrow))
+        out.push_str("</span>")
+    }
+    out.push_str("<h2>")
+    out.push_str(html_escape(title))
+    out.push_str("</h2><p>")
+    out.push_str(html_escape(description))
+    out.push_str("</p></div><a class=\"btn-primary\" href=\"")
+    out.push_str(safe_href(href))
+    out.push_str("\">")
+    out.push_str(html_escape(button_label))
+    out.push_str("</a></aside>")
+    out.into_str_lossy()
+}
+
+/// Renders an accessible callout box (`"info"`, `"warn"`, or `"ok"`) that
+/// always pairs an icon glyph and text label with color.
+pub fn render_callout(kind: str, label: str, body: str) -> str {
+    let cls = if kind == "warn" {
+        "is-warn"
+    } else if kind == "ok" {
+        "is-ok"
+    } else {
+        "is-info"
+    }
+    let icon = if kind == "warn" {
+        "!"
+    } else if kind == "ok" {
+        "✓"
+    } else {
+        "i"
+    }
+    let out = std.bytes.Bytes.new()
+    out.push_str("<div class=\"apple-callout ")
+    out.push_str(cls)
+    out.push_str("\" role=\"note\"><span class=\"apple-callout-icon\" aria-hidden=\"true\">")
+    out.push_str(icon)
+    out.push_str("</span><div><span class=\"apple-callout-label\">")
+    out.push_str(html_escape(label))
+    out.push_str("</span><span>")
+    out.push_str(html_escape(body))
+    out.push_str("</span></div></div>")
+    out.into_str_lossy()
+}
+
+/// Renders the full editorial Apple-style guide article from a `GuideSpec`,
+/// including hero image, TL;DR block, numbered stepper, mid-article and bottom
+/// tool CTA cards, optional trusted `extra_html`, and collapsible `<details>` FAQs.
+pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<article class=\"apple-guide\" data-canonical=\"")
+    out.push_str(safe_href(canonical_url))
+    out.push_str("\">")
+    out.push_str(render_hero(spec.category, spec.title, spec.meta_desc))
+
+    out.push_str("<p class=\"ui-meta\"><span>")
+    out.push_str(html_escape(brand_name))
+    out.push_str("</span> · <span class=\"num\">")
+    out.push_i64(spec.reading_min)
+    out.push_str(" min read</span> · <time datetime=\"")
+    out.push_str(html_escape(spec.updated_iso))
+    out.push_str("\">Updated ")
+    out.push_str(html_escape(spec.updated_iso))
+    out.push_str("</time></p>")
+
+    if std.text.len(spec.hero_img) > 0 {
+        out.push_str("<figure class=\"apple-guide-hero\"><img src=\"")
+        out.push_str(safe_href(spec.hero_img))
+        out.push_str("\" alt=\"")
+        out.push_str(html_escape(spec.hero_alt))
+        out.push_str("\" loading=\"eager\" decoding=\"async\"></figure>")
+    }
+
+    if spec.tldr.len() > 0 {
+        out.push_str("<section class=\"apple-tldr\" aria-label=\"Key takeaways\"><h2>Key takeaways</h2><ul>")
+        for i in 0..spec.tldr.len() {
+            out.push_str("<li>")
+            out.push_str(html_escape(spec.tldr[i]))
+            out.push_str("</li>")
+        }
+        out.push_str("</ul></section>")
+    }
+
+    let has_cta = std.text.len(spec.tool_cta_title) > 0 && std.text.len(spec.tool_cta_href) > 0
+    if spec.steps.len() > 0 {
+        let mid = (spec.steps.len() + 1) / 2
+        out.push_str("<ol class=\"apple-stepper\">")
+        for i in 0..spec.steps.len() {
+            let step = spec.steps[i]
+            out.push_str("<li class=\"apple-step\"><span class=\"apple-step-num\" aria-hidden=\"true\">")
+            out.push_u64(i + 1)
+            out.push_str("</span><div class=\"apple-step-body\"><h3>")
+            out.push_str(html_escape(step.title))
+            out.push_str("</h3><p>")
+            out.push_str(html_escape(step.body))
+            out.push_str("</p>")
+            if std.text.len(step.tip) > 0 {
+                out.push_str("<p class=\"apple-step-tip\"><strong>Tip:</strong> ")
+                out.push_str(html_escape(step.tip))
+                out.push_str("</p>")
+            }
+            out.push_str("</div></li>")
+            if has_cta && spec.steps.len() >= 2 && i + 1 == mid {
+                out.push_str("</ol>")
+                out.push_str(render_cta_card(
+                    "Try the tool",
+                    spec.tool_cta_title,
+                    spec.tool_cta_desc,
+                    spec.tool_cta_label,
+                    spec.tool_cta_href,
+                ))
+                if i + 1 < spec.steps.len() {
+                    out.push_str("<ol class=\"apple-stepper\">")
+                }
+            }
+        }
+        if !(has_cta && spec.steps.len() >= 2 && mid == spec.steps.len()) {
+            out.push_str("</ol>")
+        }
+    }
+
+    if std.text.len(spec.extra_html) > 0 {
+        out.push_str("<div class=\"apple-guide-extra\">")
+        out.push_str(spec.extra_html)
+        out.push_str("</div>")
+    }
+
+    if has_cta {
+        out.push_str(render_cta_card(
+            "Ready to apply this?",
+            spec.tool_cta_title,
+            spec.tool_cta_desc,
+            spec.tool_cta_label,
+            spec.tool_cta_href,
+        ))
+    }
+
+    if spec.faqs.len() > 0 {
+        out.push_str("<section class=\"apple-faq-section\"><h2>Frequently asked questions</h2>")
+        for i in 0..spec.faqs.len() {
+            let faq = spec.faqs[i]
+            out.push_str("<details class=\"apple-faq\"><summary>")
+            out.push_str(html_escape(faq.question))
+            out.push_str("</summary><div class=\"apple-faq-answer\"><p>")
+            out.push_str(html_escape(faq.answer))
+            out.push_str("</p></div></details>")
+        }
+        out.push_str("</section>")
+    }
+
+    out.push_str("</article>")
+    out.into_str_lossy()
+}
+
+/// Emits a `<script type="application/ld+json">` `@graph` containing `Article`,
+/// `HowTo` (when `spec.steps` is non-empty), `FAQPage` (when `spec.faqs` is
+/// non-empty), and `BreadcrumbList` generated from the exact same `GuideSpec`.
+pub fn render_guide_jsonld(spec: GuideSpec, canonical_url: str, brand_name: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[")
+
+    // 1. Article
+    out.push_str("{\"@type\":\"Article\",\"headline\":\"")
+    out.push_str(json_escape(spec.title))
+    out.push_str("\",\"description\":\"")
+    out.push_str(json_escape(spec.meta_desc))
+    out.push_str("\",\"articleSection\":\"")
+    out.push_str(json_escape(spec.category))
+    out.push_str("\",\"dateModified\":\"")
+    out.push_str(json_escape(spec.updated_iso))
+    out.push_str("\",\"datePublished\":\"")
+    out.push_str(json_escape(spec.updated_iso))
+    out.push_str("\",\"timeRequired\":\"PT")
+    let mins = if spec.reading_min > 0 { spec.reading_min } else { 1 }
+    out.push_i64(mins)
+    out.push_str("M\",\"mainEntityOfPage\":{\"@type\":\"WebPage\",\"@id\":\"")
+    out.push_str(json_escape(canonical_url))
+    out.push_str("\"},\"author\":{\"@type\":\"Organization\",\"name\":\"")
+    out.push_str(json_escape(brand_name))
+    out.push_str("\"},\"publisher\":{\"@type\":\"Organization\",\"name\":\"")
+    out.push_str(json_escape(brand_name))
+    out.push_str("\"}")
+    if std.text.len(spec.hero_img) > 0 {
+        out.push_str(",\"image\":\"")
+        out.push_str(json_escape(spec.hero_img))
+        out.push_str("\"")
+    }
+    out.push_str("}")
+
+    // 2. HowTo
+    if spec.steps.len() > 0 {
+        out.push_str(",{\"@type\":\"HowTo\",\"name\":\"")
+        out.push_str(json_escape(spec.title))
+        out.push_str("\",\"description\":\"")
+        out.push_str(json_escape(spec.meta_desc))
+        out.push_str("\",\"totalTime\":\"PT")
+        out.push_i64(mins)
+        out.push_str("M\",\"step\":[")
+        for i in 0..spec.steps.len() {
+            if i > 0 {
+                out.push_byte(',')
+            }
+            let step = spec.steps[i]
+            out.push_str("{\"@type\":\"HowToStep\",\"position\":")
+            out.push_u64(i + 1)
+            out.push_str(",\"name\":\"")
+            out.push_str(json_escape(step.title))
+            out.push_str("\",\"text\":\"")
+            out.push_str(json_escape(step.body))
+            if std.text.len(step.tip) > 0 {
+                out.push_str(" Tip: ")
+                out.push_str(json_escape(step.tip))
+            }
+            out.push_str("\"}")
+        }
+        out.push_str("]}")
+    }
+
+    // 3. FAQPage
+    if spec.faqs.len() > 0 {
+        out.push_str(",{\"@type\":\"FAQPage\",\"mainEntity\":[")
+        for i in 0..spec.faqs.len() {
+            if i > 0 {
+                out.push_byte(',')
+            }
+            let faq = spec.faqs[i]
+            out.push_str("{\"@type\":\"Question\",\"name\":\"")
+            out.push_str(json_escape(faq.question))
+            out.push_str("\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"")
+            out.push_str(json_escape(faq.answer))
+            out.push_str("\"}}")
+        }
+        out.push_str("]}")
+    }
+
+    // 4. BreadcrumbList
+    let home = origin_of(canonical_url)
+    out.push_str(",{\"@type\":\"BreadcrumbList\",\"itemListElement\":[")
+    out.push_str("{\"@type\":\"ListItem\",\"position\":1,\"name\":\"")
+    out.push_str(json_escape(brand_name))
+    out.push_str("\",\"item\":\"")
+    out.push_str(json_escape(home))
+    out.push_str("\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"")
+    out.push_str(json_escape(spec.category))
+    out.push_str("\",\"item\":\"")
+    out.push_str(json_escape(canonical_url))
+    out.push_str("\"},{\"@type\":\"ListItem\",\"position\":3,\"name\":\"")
+    out.push_str(json_escape(spec.title))
+    out.push_str("\",\"item\":\"")
+    out.push_str(json_escape(canonical_url))
+    out.push_str("\"}]}")
+
+    out.push_str("]}</script>")
+    out.into_str_lossy()
+}
+
+/// Renders a declarative mount point for signed-in users' saved items bar.
+pub fn render_saved_bar(items_title: str, empty_hint: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<section class=\"apple-saved-bar\" data-saved-bar aria-label=\"")
+    out.push_str(html_escape(items_title))
+    out.push_str("\"><div class=\"apple-saved-head\"><h2 class=\"apple-saved-title\">")
+    out.push_str(html_escape(items_title))
+    out.push_str("</h2></div><div class=\"apple-saved-list\" data-saved-list><p class=\"apple-saved-empty\">")
+    out.push_str(html_escape(empty_hint))
+    out.push_str("</p></div></section>")
+    out.into_str_lossy()
+}

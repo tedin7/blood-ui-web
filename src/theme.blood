@@ -1,0 +1,384 @@
+/// Theme configuration, WCAG-checked Apple-inspired presets, stylesheet
+/// generation, and minimal external light/dark toggle script for `ui_web`.
+namespace ui_web
+
+/// Brand identity and light/dark accent tokens for a site reusing `ui_web`.
+/// All colors should be valid CSS hex (`#RRGGBB`) or `rgb()`/`rgba()` values.
+@derive(Eq, Show)
+pub struct ThemeConfig {
+    pub brand_name: str
+    pub brand_mark: str
+    pub accent_light: str
+    pub accent_hover_light: str
+    pub accent_tint_light: str
+    pub accent_dark: str
+    pub accent_hover_dark: str
+    pub accent_tint_dark: str
+}
+
+/// Custom `ThemeConfig` constructor accepting explicit light and dark accents.
+pub fn custom_theme(
+    brand_name: str,
+    brand_mark: str,
+    accent_light: str,
+    accent_hover_light: str,
+    accent_tint_light: str,
+    accent_dark: str,
+    accent_hover_dark: str,
+    accent_tint_dark: str,
+) -> ThemeConfig {
+    ThemeConfig {
+        brand_name: brand_name.clone()
+        brand_mark: brand_mark.clone()
+        accent_light: accent_light.clone()
+        accent_hover_light: accent_hover_light.clone()
+        accent_tint_light: accent_tint_light.clone()
+        accent_dark: accent_dark.clone()
+        accent_hover_dark: accent_hover_dark.clone()
+        accent_tint_dark: accent_tint_dark.clone()
+    }
+}
+
+/// Classic Apple blue preset (WCAG >= 5.1:1 light, >= 7.1:1 dark).
+pub fn apple_blue(brand_name: str, brand_mark: str) -> ThemeConfig {
+    custom_theme(
+        brand_name,
+        brand_mark,
+        "#0066CC",
+        "#0055B3",
+        "#EAF2FC",
+        "#64B5FF",
+        "#8AC7FF",
+        "#1A2433",
+    )
+}
+
+/// Indigo editorial preset (WCAG >= 5.6:1 light, >= 8.0:1 dark).
+pub fn apple_indigo(brand_name: str, brand_mark: str) -> ThemeConfig {
+    custom_theme(
+        brand_name,
+        brand_mark,
+        "#4F46E5",
+        "#4338CA",
+        "#EEF2FF",
+        "#A5B4FC",
+        "#C7D2FE",
+        "#1D1F38",
+    )
+}
+
+/// Warm coral preset (WCAG >= 4.9:1 light, >= 7.1:1 dark).
+pub fn apple_coral(brand_name: str, brand_mark: str) -> ThemeConfig {
+    custom_theme(
+        brand_name,
+        brand_mark,
+        "#BF3526",
+        "#A32A1D",
+        "#FDF0EE",
+        "#FF8F80",
+        "#FFB0A6",
+        "#331C19",
+    )
+}
+
+/// Calm teal preset (WCAG >= 5.0:1 light, >= 10.3:1 dark).
+pub fn apple_teal(brand_name: str, brand_mark: str) -> ThemeConfig {
+    custom_theme(
+        brand_name,
+        brand_mark,
+        "#0E7474",
+        "#0A5B5B",
+        "#E8F6F6",
+        "#5EEAD4",
+        "#99F6E4",
+        "#122929",
+    )
+}
+
+/// Decodes a single ASCII hex digit into `0..=15`.
+priv fn hex_val(b: u8) -> Option<u32> {
+    if b >= '0' && b <= '9' {
+        return .Some((b - '0').to_u32())
+    }
+    if b >= 'a' && b <= 'f' {
+        return .Some((b - 'a' + 10).to_u32())
+    }
+    if b >= 'A' && b <= 'F' {
+        return .Some((b - 'A' + 10).to_u32())
+    }
+    .None
+}
+
+/// Validates a CSS color token to prevent CSS declaration or `<style>` injection.
+/// Returns `fallback` if the token is empty, too long, or contains unsafe bytes.
+priv fn safe_css_color(raw: str, fallback: str) -> str {
+    let n = std.text.len(raw)
+    if n == 0 || n > 64 {
+        return fallback.clone()
+    }
+    let first = std.text.byte(raw, 0)
+    if first == '#' {
+        if n != 4 && n != 5 && n != 7 && n != 9 {
+            return fallback.clone()
+        }
+        for i in 1..n {
+            match hex_val(std.text.byte(raw, i)) {
+                .Some(_) => {}
+                .None => return fallback.clone()
+            }
+        }
+        return raw.clone()
+    }
+    // Allow strictly safe characters for rgb()/rgba()/hsl()/hsla() or keywords.
+    let ok_fn = std.text.starts_with(raw, "rgb(")
+        || std.text.starts_with(raw, "rgba(")
+        || std.text.starts_with(raw, "hsl(")
+        || std.text.starts_with(raw, "hsla(")
+    if !ok_fn {
+        return fallback.clone()
+    }
+    if std.text.byte(raw, n - 1) != ')' {
+        return fallback.clone()
+    }
+    for i in 0..n {
+        let b = std.text.byte(raw, i)
+        let is_alpha = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+        let is_digit = b >= '0' && b <= '9'
+        let is_punct = b == '(' || b == ')' || b == ',' || b == '.' || b == '%' || b == ' ' || b == '/'
+        if !is_alpha && !is_digit && !is_punct {
+            return fallback.clone()
+        }
+    }
+    raw.clone()
+}
+
+/// Computes an integer luminance proxy (0..=1000) for `#RGB` or `#RRGGBB` colors
+/// using integer Rec. 709 weights so button foreground text stays high-contrast
+/// for custom themes without floating-point edge cases.
+priv fn pick_on_accent_ink(hex: str, default_ink: str) -> str {
+    let n = std.text.len(hex)
+    if n == 0 || std.text.byte(hex, 0) != '#' {
+        return default_ink.clone()
+    }
+    let r: u32 = 0
+    let g: u32 = 0
+    let b: u32 = 0
+    if n == 7 || n == 9 {
+        let r1 = match hex_val(std.text.byte(hex, 1)) { .Some(v) => v, .None => return default_ink.clone() }
+        let r2 = match hex_val(std.text.byte(hex, 2)) { .Some(v) => v, .None => return default_ink.clone() }
+        let g1 = match hex_val(std.text.byte(hex, 3)) { .Some(v) => v, .None => return default_ink.clone() }
+        let g2 = match hex_val(std.text.byte(hex, 4)) { .Some(v) => v, .None => return default_ink.clone() }
+        let b1 = match hex_val(std.text.byte(hex, 5)) { .Some(v) => v, .None => return default_ink.clone() }
+        let b2 = match hex_val(std.text.byte(hex, 6)) { .Some(v) => v, .None => return default_ink.clone() }
+        r = r1 * 16 + r2
+        g = g1 * 16 + g2
+        b = b1 * 16 + b2
+    } else if n == 4 || n == 5 {
+        let r1 = match hex_val(std.text.byte(hex, 1)) { .Some(v) => v, .None => return default_ink.clone() }
+        let g1 = match hex_val(std.text.byte(hex, 2)) { .Some(v) => v, .None => return default_ink.clone() }
+        let b1 = match hex_val(std.text.byte(hex, 3)) { .Some(v) => v, .None => return default_ink.clone() }
+        r = r1 * 17
+        g = g1 * 17
+        b = b1 * 17
+    } else {
+        return default_ink.clone()
+    }
+    // sRGB approximate perceptual threshold (squared channel weights closely track WCAG 4.5:1 crossover).
+    let y = (2126 * r * r + 7152 * g * g + 722 * b * b) / 65025
+    if y >= 1800 {
+        return "#0A0A0C"
+    }
+    "#FFFFFF"
+}
+
+/// Generates the complete Apple-inspired SSR stylesheet (~9 KB uncompressed)
+/// with WCAG-checked light and dark themes, `data-theme` overrides, tabular
+/// numerals, sticky frosted-glass navbar, 44px/48px touch targets, cards,
+/// dropzone, stepper, CTA card, callouts, FAQ accordion, auth/saved bars,
+/// responsive tables, and `prefers-reduced-motion` support.
+pub fn css_stylesheet(theme: ThemeConfig) -> str {
+    let al = safe_css_color(theme.accent_light, "#0066CC")
+    let ahl = safe_css_color(theme.accent_hover_light, "#0055B3")
+    let atl = safe_css_color(theme.accent_tint_light, "#EAF2FC")
+    let ad = safe_css_color(theme.accent_dark, "#64B5FF")
+    let ahd = safe_css_color(theme.accent_hover_dark, "#8AC7FF")
+    let atd = safe_css_color(theme.accent_tint_dark, "#1A2433")
+    let ink_l = pick_on_accent_ink(al, "#FFFFFF")
+    let ink_d = pick_on_accent_ink(ad, "#0A0A0C")
+
+    let css = std.bytes.Bytes.new()
+    css.push_str(":root{")
+    css.push_str("--ui-font:-apple-system,BlinkMacSystemFont,\"SF Pro Display\",\"SF Pro Text\",system-ui,sans-serif;")
+    css.push_str("--ui-bg:#F5F5F7;--ui-surface:#FFFFFF;--ui-surface-alt:#E8E8ED;--ui-surface-raised:#FFFFFF;")
+    css.push_str("--ui-ink:#1D1D1F;--ui-ink-2:#515154;--ui-border:rgba(0,0,0,0.08);--ui-border-strong:rgba(0,0,0,0.16);")
+    css.push_str("--ui-nav-bg:rgba(255,255,255,0.80);--ui-shadow:0 4px 24px rgba(0,0,0,0.06);--ui-shadow-hover:0 8px 30px rgba(0,0,0,0.09);")
+    css.push_str("--ui-accent:")
+    css.push_str(al)
+    css.push_str(";--ui-accent-hover:")
+    css.push_str(ahl)
+    css.push_str(";--ui-accent-tint:")
+    css.push_str(atl)
+    css.push_str(";--ui-accent-ink:")
+    css.push_str(ink_l)
+    css.push_str(";--ui-info-bg:#EEF5FC;--ui-info-ink:#0B4F8A;--ui-info-line:#0B4F8A;")
+    css.push_str("--ui-warn-bg:#FFF7E6;--ui-warn-ink:#8A4B00;--ui-warn-line:#B45309;")
+    css.push_str("--ui-ok-bg:#ECF8F0;--ui-ok-ink:#145A32;--ui-ok-line:#15803D;")
+    css.push_str("--ui-radius:20px;--ui-radius-sm:12px;--ui-radius-pill:980px;--ui-max:1080px;--ui-prose:65ch;color-scheme:light}")
+
+    css.push_str("@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]){")
+    css.push_str("--ui-bg:#161618;--ui-surface:#1C1C1E;--ui-surface-alt:#2C2C2E;--ui-surface-raised:#2C2C2E;")
+    css.push_str("--ui-ink:#F5F5F7;--ui-ink-2:#B0B0B8;--ui-border:rgba(255,255,255,0.10);--ui-border-strong:rgba(255,255,255,0.22);")
+    css.push_str("--ui-nav-bg:rgba(22,22,24,0.82);--ui-shadow:none;--ui-shadow-hover:none;")
+    css.push_str("--ui-accent:")
+    css.push_str(ad)
+    css.push_str(";--ui-accent-hover:")
+    css.push_str(ahd)
+    css.push_str(";--ui-accent-tint:")
+    css.push_str(atd)
+    css.push_str(";--ui-accent-ink:")
+    css.push_str(ink_d)
+    css.push_str(";--ui-info-bg:#172638;--ui-info-ink:#8AC7FF;--ui-info-line:#64B5FF;")
+    css.push_str("--ui-warn-bg:#2D2212;--ui-warn-ink:#FCD34D;--ui-warn-line:#F59E0B;")
+    css.push_str("--ui-ok-bg:#13281C;--ui-ok-ink:#6EE7B7;--ui-ok-line:#34D399;color-scheme:dark}}")
+
+    css.push_str("html[data-theme=\"dark\"]{")
+    css.push_str("--ui-bg:#161618;--ui-surface:#1C1C1E;--ui-surface-alt:#2C2C2E;--ui-surface-raised:#2C2C2E;")
+    css.push_str("--ui-ink:#F5F5F7;--ui-ink-2:#B0B0B8;--ui-border:rgba(255,255,255,0.10);--ui-border-strong:rgba(255,255,255,0.22);")
+    css.push_str("--ui-nav-bg:rgba(22,22,24,0.82);--ui-shadow:none;--ui-shadow-hover:none;")
+    css.push_str("--ui-accent:")
+    css.push_str(ad)
+    css.push_str(";--ui-accent-hover:")
+    css.push_str(ahd)
+    css.push_str(";--ui-accent-tint:")
+    css.push_str(atd)
+    css.push_str(";--ui-accent-ink:")
+    css.push_str(ink_d)
+    css.push_str(";--ui-info-bg:#172638;--ui-info-ink:#8AC7FF;--ui-info-line:#64B5FF;")
+    css.push_str("--ui-warn-bg:#2D2212;--ui-warn-ink:#FCD34D;--ui-warn-line:#F59E0B;")
+    css.push_str("--ui-ok-bg:#13281C;--ui-ok-ink:#6EE7B7;--ui-ok-line:#34D399;color-scheme:dark}")
+
+    css.push_str("html[data-theme=\"light\"]{")
+    css.push_str("--ui-bg:#F5F5F7;--ui-surface:#FFFFFF;--ui-surface-alt:#E8E8ED;--ui-surface-raised:#FFFFFF;")
+    css.push_str("--ui-ink:#1D1D1F;--ui-ink-2:#515154;--ui-border:rgba(0,0,0,0.08);--ui-border-strong:rgba(0,0,0,0.16);")
+    css.push_str("--ui-nav-bg:rgba(255,255,255,0.80);--ui-shadow:0 4px 24px rgba(0,0,0,0.06);--ui-shadow-hover:0 8px 30px rgba(0,0,0,0.09);")
+    css.push_str("--ui-accent:")
+    css.push_str(al)
+    css.push_str(";--ui-accent-hover:")
+    css.push_str(ahl)
+    css.push_str(";--ui-accent-tint:")
+    css.push_str(atl)
+    css.push_str(";--ui-accent-ink:")
+    css.push_str(ink_l)
+    css.push_str(";--ui-info-bg:#EEF5FC;--ui-info-ink:#0B4F8A;--ui-info-line:#0B4F8A;")
+    css.push_str("--ui-warn-bg:#FFF7E6;--ui-warn-ink:#8A4B00;--ui-warn-line:#B45309;")
+    css.push_str("--ui-ok-bg:#ECF8F0;--ui-ok-ink:#145A32;--ui-ok-line:#15803D;color-scheme:light}")
+
+    // Base & typography
+    css.push_str("*,*::before,*::after{box-sizing:border-box}")
+    css.push_str("html{font-size:16px;-webkit-text-size-adjust:100%}")
+    css.push_str("body{margin:0;background:var(--ui-bg);color:var(--ui-ink);font-family:var(--ui-font);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}")
+    css.push_str("h1,h2,h3,h4{margin:0 0 0.5em;line-height:1.15;letter-spacing:-0.025em;font-weight:700;color:var(--ui-ink)}")
+    css.push_str("h1{font-size:clamp(2rem,4.4vw,3rem)}h2{font-size:clamp(1.4rem,2.6vw,1.9rem)}h3{font-size:1.15rem}")
+    css.push_str("p,ul,ol{margin:0 0 1em;max-width:var(--ui-prose)}")
+    css.push_str("a{color:var(--ui-accent);text-underline-offset:3px}a:hover{color:var(--ui-accent-hover)}")
+    css.push_str(":focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}")
+    css.push_str(".num,table,.metric,.kpi{font-variant-numeric:tabular-nums}")
+    css.push_str(".ui-container{width:100%;max-width:var(--ui-max);margin:0 auto;padding:0 20px}")
+    css.push_str(".ui-prose{max-width:var(--ui-prose)}")
+    css.push_str(".ui-muted{color:var(--ui-ink-2)}")
+    css.push_str(".ui-eyebrow{display:inline-flex;align-items:center;min-height:28px;padding:2px 10px;border-radius:var(--ui-radius-pill);background:var(--ui-accent-tint);color:var(--ui-accent);font-size:0.78rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;margin:0 0 12px}")
+    css.push_str(".ui-meta{color:var(--ui-ink-2);font-size:0.875rem;margin:0 0 20px}")
+
+    // Sticky frosted-glass navbar
+    css.push_str(".apple-nav{position:sticky;top:0;z-index:40;background:var(--ui-nav-bg);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--ui-border)}")
+    css.push_str(".apple-nav-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:8px 20px;max-width:var(--ui-max);margin:0 auto;flex-wrap:wrap}")
+    css.push_str(".apple-brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--ui-ink);text-decoration:none;font-weight:700;font-size:1.05rem;letter-spacing:-0.02em;white-space:nowrap}")
+    css.push_str(".apple-brand-mark{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:var(--ui-accent);color:var(--ui-accent-ink);font-size:0.95rem;font-weight:800}")
+    css.push_str(".apple-nav-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap}")
+    css.push_str(".apple-nav-link{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:var(--ui-radius-pill);color:var(--ui-ink-2);text-decoration:none;font-size:0.9375rem;font-weight:500;transition:background-color 160ms ease,color 160ms ease}")
+    css.push_str(".apple-nav-link:hover,.apple-nav-link.is-active{color:var(--ui-ink);background:var(--ui-surface-alt)}")
+    css.push_str(".apple-nav-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}")
+
+    // Buttons & pills (44px min, 48px primary CTA)
+    css.push_str(".btn,.btn-primary,.btn-secondary,.apple-auth-btn,.apple-theme-btn,.apple-pill{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 18px;border-radius:var(--ui-radius-pill);border:1px solid var(--ui-border-strong);background:var(--ui-surface);color:var(--ui-ink);font-family:inherit;font-size:0.95rem;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap;transition:background-color 160ms ease,border-color 160ms ease,transform 160ms ease}")
+    css.push_str(".btn-primary{min-height:48px;padding:0 24px;background:var(--ui-accent);border-color:transparent;color:var(--ui-accent-ink)}")
+    css.push_str(".btn-primary:hover{background:var(--ui-accent-hover);color:var(--ui-accent-ink);transform:translateY(-1px)}")
+    css.push_str(".btn-secondary:hover,.apple-auth-btn:hover,.apple-theme-btn:hover,.apple-pill:hover{background:var(--ui-surface-alt);color:var(--ui-ink)}")
+    css.push_str("button,input,select,textarea,summary{font-family:inherit;font-size:1rem;min-height:44px}")
+    css.push_str("input,select,textarea{padding:10px 14px;border-radius:var(--ui-radius-sm);border:1px solid var(--ui-border-strong);background:var(--ui-surface);color:var(--ui-ink)}")
+
+    // Auth user chip & saved bar
+    css.push_str(".apple-user-chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 6px;border-radius:var(--ui-radius-pill);border:1px solid var(--ui-border);background:var(--ui-surface-raised);color:var(--ui-ink);font-size:0.875rem}")
+    css.push_str(".apple-avatar{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--ui-accent);color:var(--ui-accent-ink);font-weight:700;font-size:0.85rem}")
+    css.push_str(".apple-user-meta{display:flex;flex-direction:column;line-height:1.15}")
+    css.push_str(".apple-user-name{font-weight:600;color:var(--ui-ink);font-size:0.85rem}")
+    css.push_str(".apple-user-sub{color:var(--ui-ink-2);font-size:0.75rem}")
+    css.push_str(".apple-logout{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:var(--ui-accent);font-size:0.85rem;font-weight:600;text-decoration:none}")
+    css.push_str(".apple-saved-bar{margin:16px 0 24px;padding:18px 20px;border-radius:var(--ui-radius);border:1px solid var(--ui-border);background:var(--ui-surface);box-shadow:var(--ui-shadow)}")
+    css.push_str(".apple-saved-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}")
+    css.push_str(".apple-saved-title{font-size:0.95rem;font-weight:700;color:var(--ui-ink);margin:0}")
+    css.push_str(".apple-saved-list{display:flex;flex-wrap:wrap;gap:10px}")
+    css.push_str(".apple-saved-empty{margin:0;color:var(--ui-ink-2);font-size:0.9rem}")
+
+    // Hero, cards, dropzone
+    css.push_str(".apple-hero{padding:40px 0 28px;max-width:760px}")
+    css.push_str(".apple-hero-lead{font-size:1.125rem;line-height:1.5;color:var(--ui-ink-2);max-width:60ch;margin:0}")
+    css.push_str(".apple-card{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:24px;box-shadow:var(--ui-shadow);margin:0 0 20px}")
+    css.push_str(".apple-dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:180px;padding:28px 20px;text-align:center;border-radius:var(--ui-radius);border:2px dashed var(--ui-border-strong);background:var(--ui-surface);color:var(--ui-ink-2);cursor:pointer;transition:border-color 160ms ease,background-color 160ms ease}")
+    css.push_str(".apple-dropzone:hover,.apple-dropzone:focus-within,.apple-dropzone.is-dragover{border-color:var(--ui-accent);background:var(--ui-accent-tint);color:var(--ui-ink)}")
+
+    // CTA Card
+    css.push_str(".apple-cta-card{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;background:var(--ui-accent-tint);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:24px;margin:28px 0;box-shadow:var(--ui-shadow)}")
+    css.push_str(".apple-cta-copy{flex:1 1 260px;min-width:0}")
+    css.push_str(".apple-cta-copy h2,.apple-cta-copy h3{margin:0 0 6px;font-size:1.25rem}")
+    css.push_str(".apple-cta-copy p{margin:0;color:var(--ui-ink-2);font-size:0.95rem}")
+
+    // Callout boxes (icon + label, never color-only)
+    css.push_str(".apple-callout{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-radius:var(--ui-radius-sm);border-left:4px solid var(--ui-info-line);background:var(--ui-info-bg);color:var(--ui-info-ink);margin:20px 0}")
+    css.push_str(".apple-callout.is-info{border-left-color:var(--ui-info-line);background:var(--ui-info-bg);color:var(--ui-info-ink)}")
+    css.push_str(".apple-callout.is-warn{border-left-color:var(--ui-warn-line);background:var(--ui-warn-bg);color:var(--ui-warn-ink)}")
+    css.push_str(".apple-callout.is-ok{border-left-color:var(--ui-ok-line);background:var(--ui-ok-bg);color:var(--ui-ok-ink)}")
+    css.push_str(".apple-callout-icon{font-weight:800;font-size:1.05rem;line-height:1.35;flex-shrink:0}")
+    css.push_str(".apple-callout-label{font-weight:700;margin-right:6px}")
+
+    // Guide article, hero figure, TL;DR, stepper
+    css.push_str(".apple-guide{max-width:780px;margin:0 auto;padding:28px 0 48px}")
+    css.push_str(".apple-guide-hero{margin:20px 0 28px;border-radius:var(--ui-radius);overflow:hidden;border:1px solid var(--ui-border);background:var(--ui-surface)}")
+    css.push_str(".apple-guide-hero img{display:block;width:100%;height:auto}")
+    css.push_str(".apple-tldr{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:20px 24px;margin:0 0 28px;box-shadow:var(--ui-shadow)}")
+    css.push_str(".apple-tldr h2{font-size:1rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--ui-ink-2);margin:0 0 10px}")
+    css.push_str(".apple-tldr ul{margin:0;padding-left:20px}.apple-tldr li{margin:0 0 6px}")
+    css.push_str(".apple-stepper{list-style:none;margin:24px 0;padding:0;display:flex;flex-direction:column;gap:16px}")
+    css.push_str(".apple-step{display:flex;gap:16px;align-items:flex-start;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:20px 24px;box-shadow:var(--ui-shadow)}")
+    css.push_str(".apple-step-num{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--ui-accent-tint);color:var(--ui-accent);font-weight:700;font-variant-numeric:tabular-nums}")
+    css.push_str(".apple-step-body{flex:1;min-width:0}.apple-step-body h3{margin:0 0 6px}.apple-step-body p{margin:0 0 6px;color:var(--ui-ink-2)}")
+    css.push_str(".apple-step-tip{margin:8px 0 0;padding:10px 14px;border-radius:var(--ui-radius-sm);background:var(--ui-surface-alt);color:var(--ui-ink);font-size:0.9rem}")
+
+    // Collapsible FAQ accordion
+    css.push_str(".apple-faq-section{margin:32px 0 16px}")
+    css.push_str(".apple-faq{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius-sm);margin:0 0 10px;overflow:hidden}")
+    css.push_str(".apple-faq summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:12px 18px;font-weight:600;color:var(--ui-ink);cursor:pointer;list-style:none}")
+    css.push_str(".apple-faq summary::-webkit-details-marker{display:none}")
+    css.push_str(".apple-faq summary::after{content:\"+\";font-size:1.25rem;color:var(--ui-accent);font-weight:700;flex-shrink:0}")
+    css.push_str(".apple-faq[open] summary::after{content:\"\\2212\"}")
+    css.push_str(".apple-faq-answer{padding:0 18px 16px;color:var(--ui-ink-2);max-width:var(--ui-prose)}")
+
+    // Responsive tables
+    css.push_str(".apple-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--ui-border);border-radius:var(--ui-radius-sm);background:var(--ui-surface);margin:20px 0}")
+    css.push_str(".apple-table-wrap table{width:100%;border-collapse:collapse;font-size:0.9375rem;text-align:left}")
+    css.push_str(".apple-table-wrap th,.apple-table-wrap td{padding:12px 14px;border-bottom:1px solid var(--ui-border);white-space:nowrap}")
+    css.push_str(".apple-table-wrap th{font-weight:700;color:var(--ui-ink-2);background:var(--ui-surface-alt)}")
+    css.push_str(".apple-table-wrap tr:last-child td{border-bottom:none}")
+
+    // Mobile wrap-safe (360px) & reduced motion
+    css.push_str("@media (max-width:600px){.apple-nav-inner{padding:8px 14px;gap:8px}.apple-card,.apple-cta-card,.apple-step,.apple-tldr{padding:18px}.apple-hero{padding:28px 0 20px}.apple-user-meta{display:none}}")
+    css.push_str("@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important;scroll-behavior:auto !important;transform:none !important}}")
+    css.into_str_lossy()
+}
+
+/// Tiny (<600 B) external JavaScript snippet that toggles `html[data-theme]`
+/// between `"light"` and `"dark"` via `localStorage` for any element matching
+/// `[data-theme-toggle]`, with zero inline event handlers.
+pub fn theme_toggle_js() -> str {
+    "(function(){var k='ui-web-theme',r=document.documentElement;function a(t){if(t==='light'||t==='dark'){r.setAttribute('data-theme',t)}else{r.removeAttribute('data-theme')}}try{a(localStorage.getItem(k))}catch(e){}document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e.target.closest('[data-theme-toggle]'):null;if(!b)return;var c=r.getAttribute('data-theme')||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),n=c==='dark'?'light':'dark';a(n);b.setAttribute('aria-pressed',n==='dark'?'true':'false');try{localStorage.setItem(k,n)}catch(x){}})})();"
+}
