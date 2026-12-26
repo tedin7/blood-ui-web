@@ -461,3 +461,36 @@ test "render_card, render_step_list, render_modal, render_footer, and render_pag
     assert std.text.contains(shell, "<main id=\"main-content\">Hi</main>")
     assert std.text.ends_with(shell, "</body></html>")
 }
+
+test "ergonomics: 44px mobile touch targets, focus-visible toggle, and localized Italian chrome" {
+    let css = css_stylesheet(apple_teal("Tecnico", "T"))
+    assert std.text.contains(css, ".apple-nav-toggle{display:none;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px")
+    assert std.text.contains(css, ".apple-nav-toggle:focus:not(:focus-visible){outline:none}")
+    assert std.text.contains(css, ".apple-theme-btn{min-height:44px;")
+    assert std.text.contains(css, "@media (max-width:390px){.ui-eyebrow{font-size:0.75rem;letter-spacing:0.02em;padding:3px 10px;border-radius:var(--ui-radius-sm);line-height:1.3}}")
+
+    let it_shell = render_page_shell_lang(
+        ShellLocale { lang: "it", skip_label: "Salta al contenuto" },
+        "Guida P7M",
+        "Apri file P7M in locale.",
+        apple_blue("FoglioLibero", "FL"),
+        "",
+        "<main id=\"main-content\">OK</main>",
+    )
+    assert std.text.starts_with(it_shell, "<!DOCTYPE html><html lang=\"it\">")
+    assert std.text.contains(it_shell, ">Salta al contenuto</a>")
+
+    let it_guide = render_guide_article_localized(
+        sample_guide(),
+        "https://example.it/guide/p7m/",
+        "FoglioLibero",
+        guide_labels_it(),
+    )
+    assert std.text.contains(it_guide, "4 min di lettura")
+    assert std.text.contains(it_guide, "Aggiornato il 2026-12-26")
+    assert std.text.contains(it_guide, "<h2>In sintesi</h2>")
+    assert std.text.contains(it_guide, "<strong>Consiglio:</strong>")
+    assert std.text.contains(it_guide, "Prova lo strumento")
+    assert std.text.contains(it_guide, "Pronto a provarlo?")
+    assert std.text.contains(it_guide, "<h2>Domande frequenti</h2>")
+}
