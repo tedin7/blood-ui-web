@@ -287,7 +287,7 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(".ui-prose{max-width:var(--ui-prose)}")
     css.push_str(".ui-muted{color:var(--ui-ink-2)}")
     css.push_str(".ui-eyebrow{display:inline-flex;align-items:center;min-height:28px;padding:2px 10px;border-radius:var(--ui-radius-pill);background:var(--ui-accent-tint);color:var(--ui-accent);font-size:0.78rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;margin:0 0 12px}")
-    css.push_str(".ui-meta{color:var(--ui-ink-2);font-size:0.875rem;margin:0 0 20px}")
+    css.push_str(".ui-meta{color:var(--ui-ink-2);font-size:0.875rem;margin:0 0 20px}.ui-meta time{white-space:nowrap}")
 
     // Sticky frosted-glass navbar
     css.push_str(".apple-nav{position:sticky;top:0;z-index:40;background:var(--ui-nav-bg);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--ui-border)}")
@@ -345,8 +345,8 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(".apple-guide{max-width:780px;margin:0 auto;padding:28px 0 48px}")
     css.push_str(".apple-guide-hero{margin:20px 0 28px;border-radius:var(--ui-radius);overflow:hidden;border:1px solid var(--ui-border);background:var(--ui-surface)}")
     css.push_str(".apple-guide-hero img{display:block;width:100%;height:auto}")
-    css.push_str("html[data-theme=\"dark\"] .apple-guide-hero img{filter:brightness(0.86) contrast(1.04)}")
-    css.push_str("@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]) .apple-guide-hero img{filter:brightness(0.86) contrast(1.04)}}")
+    css.push_str("html[data-theme=\"dark\"] .apple-guide-hero img{filter:brightness(0.78) contrast(1.04)}")
+    css.push_str("@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]) .apple-guide-hero img{filter:brightness(0.78) contrast(1.04)}}")
     css.push_str(".apple-tldr{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:20px 24px;margin:0 0 28px;box-shadow:var(--ui-shadow)}")
     css.push_str(".apple-tldr h2{font-size:1rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--ui-ink-2);margin:0 0 10px}")
     css.push_str(".apple-tldr ul{margin:0;padding-left:20px}.apple-tldr li{margin:0 0 6px}")
@@ -373,7 +373,7 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(".apple-table-wrap tr:last-child td{border-bottom:none}")
 
     // Mobile wrap-safe (360px) & reduced motion
-    css.push_str("@media (max-width:720px){.apple-nav-inner{padding:6px 14px;gap:6px 10px;min-height:52px}.apple-brand{order:1;min-height:40px;font-size:0.98rem}.apple-nav-actions{order:2;gap:6px}.apple-nav-links{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:4px;padding-bottom:2px}.apple-nav-links::-webkit-scrollbar{display:none}.apple-nav-link{min-height:36px;padding:0 10px;font-size:0.875rem;white-space:nowrap;flex-shrink:0}.apple-auth-btn,.apple-theme-btn{min-height:38px;padding:0 12px;font-size:0.84rem}.apple-card,.apple-cta-card,.apple-step,.apple-tldr{padding:18px}.apple-hero{padding:24px 0 18px}.apple-user-meta{display:none}}")
+    css.push_str("@media (max-width:720px){.apple-nav-inner{padding:6px 12px;gap:4px 8px;min-height:48px}.apple-brand{order:1;min-height:38px;font-size:0.95rem}.apple-nav-actions{order:2;gap:6px}.apple-nav-links{order:3;flex:1 0 100%;flex-wrap:wrap;gap:2px 4px;padding-bottom:2px}.apple-nav-link{min-height:34px;padding:0 8px;font-size:0.84rem;white-space:nowrap}.apple-auth-btn,.apple-theme-btn{min-height:36px;padding:0 11px;font-size:0.82rem}.apple-card,.apple-cta-card,.apple-step,.apple-tldr{padding:18px}.apple-hero{padding:24px 0 18px}.apple-user-meta{display:none}}")
     css.push_str("@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important;scroll-behavior:auto !important;transform:none !important}}")
     css.into_str_lossy()
 }
