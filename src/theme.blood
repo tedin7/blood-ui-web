@@ -350,7 +350,7 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(".apple-tldr{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:20px 24px;margin:0 0 28px;box-shadow:var(--ui-shadow)}")
     css.push_str(".apple-tldr h2{font-size:1rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--ui-ink-2);margin:0 0 10px}")
     css.push_str(".apple-tldr ul{margin:0;padding-left:20px}.apple-tldr li{margin:0 0 6px}")
-    css.push_str(".apple-stepper{list-style:none;margin:24px 0;padding:0;display:flex;flex-direction:column;gap:16px}")
+    css.push_str(".apple-stepper{list-style:none;max-width:none;width:100%;margin:24px 0;padding:0;display:flex;flex-direction:column;gap:16px}")
     css.push_str(".apple-step{display:flex;gap:16px;align-items:flex-start;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:20px 24px;box-shadow:var(--ui-shadow)}")
     css.push_str(".apple-step-num{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--ui-accent-tint);color:var(--ui-accent);font-weight:700;font-variant-numeric:tabular-nums}")
     css.push_str(".apple-step-body{flex:1;min-width:0}.apple-step-body h3{margin:0 0 6px}.apple-step-body p{margin:0 0 6px;color:var(--ui-ink-2)}")
@@ -368,7 +368,7 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     // Responsive tables
     css.push_str(".apple-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--ui-border);border-radius:var(--ui-radius-sm);background:var(--ui-surface);margin:20px 0}")
     css.push_str(".apple-table-wrap table{width:100%;border-collapse:collapse;font-size:0.9375rem;text-align:left}")
-    css.push_str(".apple-table-wrap th,.apple-table-wrap td{padding:12px 14px;border-bottom:1px solid var(--ui-border);white-space:nowrap}")
+    css.push_str(".apple-table-wrap th,.apple-table-wrap td{padding:12px 14px;border-bottom:1px solid var(--ui-border);white-space:normal;overflow-wrap:break-word;vertical-align:top}")
     css.push_str(".apple-table-wrap th{font-weight:700;color:var(--ui-ink-2);background:var(--ui-surface-alt)}")
     css.push_str(".apple-table-wrap tr:last-child td{border-bottom:none}")
 
