@@ -4,7 +4,7 @@
 /// Pure Blood: `caps: []`, zero `unsafe`, zero FFI, zero external dependencies.
 Package {
     name: "ui_web"
-    version: "0.1.1"
+    version: "0.2.0"
     src: "src"
     caps: []
 }

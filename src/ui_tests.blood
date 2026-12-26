@@ -60,11 +60,14 @@ test "safe_href blocks dangerous schemes and preserves safe links" {
     assert safe_href("?tab=saved") == "?tab=saved"
     assert safe_href("https://example.org/guide?a=1&b=2") == "https://example.org/guide?a=1&amp;b=2"
     assert safe_href("mailto:hello@example.org") == "mailto:hello@example.org"
+    assert safe_href("MAILTO:team@example.org") == "MAILTO:team@example.org"
     assert safe_href("guides/intro") == "guides/intro"
     assert safe_href("javascript:alert(1)") == "#"
     assert safe_href("  JaVaScRiPt:alert(1)") == "#"
     assert safe_href("data:text/html,<script>alert(1)</script>") == "#"
+    assert safe_href("DATA:text/plain,hi") == "#"
     assert safe_href("vbscript:msgbox(1)") == "#"
+    assert safe_href("  VbScRiPt:msgbox(1)") == "#"
     assert safe_href("") == "#"
 }
 
@@ -105,7 +108,13 @@ test "css_stylesheet emits light, dark, accessibility, and preset tokens" {
     assert std.text.contains(css, ".ui-meta time{white-space:nowrap}")
     assert std.text.contains(css, ".apple-stepper{list-style:none;max-width:none;width:100%")
     assert std.text.contains(css, "white-space:normal;overflow-wrap:break-word;vertical-align:top")
-    assert std.text.len(css) < 16000
+    assert std.text.contains(css, ".ui-pill.is-danger")
+    assert std.text.contains(css, ".btn-ghost")
+    assert std.text.contains(css, ".btn-sm")
+    assert std.text.contains(css, ".apple-modal-dialog")
+    assert std.text.contains(css, ".apple-footer")
+    assert std.text.contains(css, ".skip-link")
+    assert std.text.len(css) < 20000
 
     let indigo = css_stylesheet(apple_indigo("Indigo", "I"))
     let coral = css_stylesheet(apple_coral("Coral", "C"))
@@ -304,4 +313,134 @@ test "render_guide_jsonld prevents script breakout and escapes quotes" {
     assert std.text.contains(ld, "Line1\\nLine2")
     assert std.text.contains(ld, "\\\\ backslash")
     assert std.text.contains(ld, "\"PT1M\"")
+}
+
+test "theme_init_script and theme_toggle_script escape storage keys and honor defaults" {
+    let init_dark = theme_init_script("my-app-theme", "dark")
+    assert std.text.starts_with(init_dark, "<script>")
+    assert std.text.ends_with(init_dark, "</script>")
+    assert std.text.contains(init_dark, "var k='my-app-theme',d='dark'")
+    assert std.text.contains(init_dark, "localStorage.getItem(k)")
+    assert std.text.contains(init_dark, "data-theme")
+
+    let init_fallback = theme_init_script("", "unknown")
+    assert std.text.contains(init_fallback, "var k='ui-web-theme',d='light'")
+
+    let init_xss = theme_init_script("a'</script><script>alert(1)", "light")
+    assert std.text.count(init_xss, "</script>") == 1
+    assert std.text.contains(init_xss, "a\\'\\u003c/script\\u003e\\u003cscript\\u003ealert(1)")
+
+    let toggle = theme_toggle_script("app-theme", "theme-btn")
+    assert std.text.starts_with(toggle, "<script>")
+    assert std.text.ends_with(toggle, "</script>")
+    assert std.text.contains(toggle, "var k='app-theme'")
+    assert std.text.contains(toggle, "getElementById('theme-btn')")
+    assert std.text.contains(toggle, "aria-pressed")
+
+    let toggle_xss = theme_toggle_script("k'\\", "btn'</script>")
+    assert std.text.count(toggle_xss, "</script>") == 1
+    assert std.text.contains(toggle_xss, "k\\'\\\\")
+    assert std.text.contains(toggle_xss, "btn\\'\\u003c/script\\u003e")
+
+    let toggle_attr = theme_toggle_script("", "")
+    assert std.text.contains(toggle_attr, "var k='ui-web-theme'")
+    assert std.text.contains(toggle_attr, "querySelector('[data-theme-toggle]')")
+}
+
+test "render_pill supports all five semantic tones and escapes labels" {
+    assert std.text.contains(render_pill("Draft", "neutral"), "class=\"ui-pill is-neutral\"")
+    assert std.text.contains(render_pill("Note", "info"), "class=\"ui-pill is-info\"")
+    assert std.text.contains(render_pill("Verified", "success"), "class=\"ui-pill is-success\"")
+    assert std.text.contains(render_pill("Pending", "warning"), "class=\"ui-pill is-warning\"")
+    assert std.text.contains(render_pill("Critical", "danger"), "class=\"ui-pill is-danger\"")
+    let fallback = render_pill("<b>X</b>", "bogus")
+    assert std.text.contains(fallback, "is-neutral")
+    assert !std.text.contains(fallback, "<b>")
+    assert std.text.contains(fallback, "&lt;b&gt;X&lt;/b&gt;")
+}
+
+test "render_button handles variants, small size, and safe URLs" {
+    let p = render_button("Start", "/go", "primary", false)
+    assert std.text.contains(p, "class=\"btn btn-primary\"")
+    assert std.text.contains(p, "href=\"/go\"")
+    assert !std.text.contains(p, "btn-sm")
+
+    let s = render_button("Cancel", "javascript:alert(1)", "secondary", true)
+    assert std.text.contains(s, "class=\"btn btn-secondary btn-sm\"")
+    assert std.text.contains(s, "href=\"#\"")
+
+    let g = render_button("<More>", "https://example.org", "ghost", true)
+    assert std.text.contains(g, "class=\"btn btn-ghost btn-sm\"")
+    assert std.text.contains(g, "&lt;More&gt;")
+    assert std.text.contains(g, "href=\"https://example.org\"")
+
+    let def_v = render_button("Open", "/open", "unknown", false)
+    assert std.text.contains(def_v, "class=\"btn btn-secondary\"")
+}
+
+test "render_card, render_step_list, render_modal, render_footer, and render_page_shell" {
+    let card = render_card("Summary <1>", "Updated today", "<p>Body</p>")
+    assert std.text.contains(card, "class=\"apple-card\"")
+    assert std.text.contains(card, "Summary &lt;1&gt;")
+    assert std.text.contains(card, "Updated today")
+    assert std.text.contains(card, "<p>Body</p>")
+
+    let card_min = render_card("", "", "<p>Only body</p>")
+    assert !std.text.contains(card_min, "apple-card-head")
+    assert std.text.contains(card_min, "<p>Only body</p>")
+
+    assert render_step_list([]) == ""
+    let steps_html = render_step_list([
+        GuideStep { title: "First <step>", body: "Do A.", tip: "Check B." },
+        GuideStep { title: "Second", body: "Do C.", tip: "" },
+    ])
+    assert std.text.contains(steps_html, "<ol class=\"apple-stepper\">")
+    assert std.text.contains(steps_html, "First &lt;step&gt;")
+    assert std.text.contains(steps_html, "Check B.")
+    assert std.text.count(steps_html, "class=\"apple-step\"") == 2
+    assert std.text.count(steps_html, "class=\"apple-step-tip\"") == 1
+
+    let modal = render_modal("help-dialog", "Need <help>?", "<p>Details</p>")
+    assert std.text.contains(modal, "id=\"help-dialog\"")
+    assert std.text.contains(modal, "role=\"dialog\"")
+    assert std.text.contains(modal, "aria-modal=\"true\"")
+    assert std.text.contains(modal, "aria-labelledby=\"help-dialog-title\"")
+    assert std.text.contains(modal, "hidden")
+    assert std.text.contains(modal, "Need &lt;help&gt;?")
+    assert std.text.contains(modal, "<p>Details</p>")
+
+    let modal_xss = render_modal("\" onclick=\"x", "Title", "")
+    assert !std.text.contains(modal_xss, "\" onclick=\"")
+    assert std.text.contains(modal_xss, "&quot; onclick=&quot;x")
+
+    let footer = render_footer(
+        "DocKit <v2>",
+        [
+            NavLink { label: "Docs", href: "/docs", active: false },
+            NavLink { label: "Bad", href: "javascript:void(0)", active: false },
+        ],
+        "Independent © 2026",
+    )
+    assert std.text.contains(footer, "class=\"apple-footer\"")
+    assert std.text.contains(footer, "DocKit &lt;v2&gt;")
+    assert std.text.contains(footer, "href=\"/docs\"")
+    assert std.text.contains(footer, "href=\"#\"")
+    assert std.text.contains(footer, "Independent © 2026")
+
+    let shell = render_page_shell(
+        "Home <App>",
+        "Fast & clean.",
+        apple_blue("App", "A"),
+        theme_init_script("app-theme", "light"),
+        "<main id=\"main-content\">Hi</main>",
+    )
+    assert std.text.starts_with(shell, "<!DOCTYPE html><html lang=\"en\">")
+    assert std.text.contains(shell, "<title>Home &lt;App&gt;</title>")
+    assert std.text.contains(shell, "<meta name=\"description\" content=\"Fast &amp; clean.\">")
+    assert std.text.contains(shell, "<style>")
+    assert std.text.contains(shell, "#0066CC")
+    assert std.text.contains(shell, "var k='app-theme',d='light'")
+    assert std.text.contains(shell, "class=\"skip-link\"")
+    assert std.text.contains(shell, "<main id=\"main-content\">Hi</main>")
+    assert std.text.ends_with(shell, "</body></html>")
 }

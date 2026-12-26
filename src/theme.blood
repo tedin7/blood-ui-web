@@ -223,6 +223,8 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(";--ui-info-bg:#EEF5FC;--ui-info-ink:#0B4F8A;--ui-info-line:#0B4F8A;")
     css.push_str("--ui-warn-bg:#FFF7E6;--ui-warn-ink:#8A4B00;--ui-warn-line:#B45309;")
     css.push_str("--ui-ok-bg:#ECF8F0;--ui-ok-ink:#145A32;--ui-ok-line:#15803D;")
+    css.push_str("--ui-neutral-bg:#E8E8ED;--ui-neutral-ink:#1D1D1F;--ui-neutral-line:rgba(0,0,0,0.16);")
+    css.push_str("--ui-danger-bg:#FEF2F2;--ui-danger-ink:#8E1B1B;--ui-danger-line:#C53030;")
     css.push_str("--ui-radius:20px;--ui-radius-sm:12px;--ui-radius-pill:980px;--ui-max:1080px;--ui-prose:65ch;color-scheme:light}")
 
     css.push_str("@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]){")
@@ -239,7 +241,9 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(ink_d)
     css.push_str(";--ui-info-bg:#172638;--ui-info-ink:#8AC7FF;--ui-info-line:#64B5FF;")
     css.push_str("--ui-warn-bg:#2D2212;--ui-warn-ink:#FCD34D;--ui-warn-line:#F59E0B;")
-    css.push_str("--ui-ok-bg:#13281C;--ui-ok-ink:#6EE7B7;--ui-ok-line:#34D399;color-scheme:dark}}")
+    css.push_str("--ui-ok-bg:#13281C;--ui-ok-ink:#6EE7B7;--ui-ok-line:#34D399;")
+    css.push_str("--ui-neutral-bg:#2C2C2E;--ui-neutral-ink:#F5F5F7;--ui-neutral-line:rgba(255,255,255,0.22);")
+    css.push_str("--ui-danger-bg:#351618;--ui-danger-ink:#FCA5A5;--ui-danger-line:#F87171;color-scheme:dark}}")
 
     css.push_str("html[data-theme=\"dark\"]{")
     css.push_str("--ui-bg:#161618;--ui-surface:#1C1C1E;--ui-surface-alt:#2C2C2E;--ui-surface-raised:#2C2C2E;")
@@ -255,7 +259,9 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(ink_d)
     css.push_str(";--ui-info-bg:#172638;--ui-info-ink:#8AC7FF;--ui-info-line:#64B5FF;")
     css.push_str("--ui-warn-bg:#2D2212;--ui-warn-ink:#FCD34D;--ui-warn-line:#F59E0B;")
-    css.push_str("--ui-ok-bg:#13281C;--ui-ok-ink:#6EE7B7;--ui-ok-line:#34D399;color-scheme:dark}")
+    css.push_str("--ui-ok-bg:#13281C;--ui-ok-ink:#6EE7B7;--ui-ok-line:#34D399;")
+    css.push_str("--ui-neutral-bg:#2C2C2E;--ui-neutral-ink:#F5F5F7;--ui-neutral-line:rgba(255,255,255,0.22);")
+    css.push_str("--ui-danger-bg:#351618;--ui-danger-ink:#FCA5A5;--ui-danger-line:#F87171;color-scheme:dark}")
 
     css.push_str("html[data-theme=\"light\"]{")
     css.push_str("--ui-bg:#F5F5F7;--ui-surface:#FFFFFF;--ui-surface-alt:#E8E8ED;--ui-surface-raised:#FFFFFF;")
@@ -271,7 +277,9 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(ink_l)
     css.push_str(";--ui-info-bg:#EEF5FC;--ui-info-ink:#0B4F8A;--ui-info-line:#0B4F8A;")
     css.push_str("--ui-warn-bg:#FFF7E6;--ui-warn-ink:#8A4B00;--ui-warn-line:#B45309;")
-    css.push_str("--ui-ok-bg:#ECF8F0;--ui-ok-ink:#145A32;--ui-ok-line:#15803D;color-scheme:light}")
+    css.push_str("--ui-ok-bg:#ECF8F0;--ui-ok-ink:#145A32;--ui-ok-line:#15803D;")
+    css.push_str("--ui-neutral-bg:#E8E8ED;--ui-neutral-ink:#1D1D1F;--ui-neutral-line:rgba(0,0,0,0.16);")
+    css.push_str("--ui-danger-bg:#FEF2F2;--ui-danger-ink:#8E1B1B;--ui-danger-line:#C53030;color-scheme:light}")
 
     // Base & typography
     css.push_str("*,*::before,*::after{box-sizing:border-box}")
@@ -306,6 +314,14 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(".btn-primary{min-height:48px;padding:0 24px;background:var(--ui-accent);border-color:transparent;color:var(--ui-accent-ink)}")
     css.push_str(".btn-primary:hover{background:var(--ui-accent-hover);color:var(--ui-accent-ink);transform:translateY(-1px)}")
     css.push_str(".btn-secondary:hover,.apple-auth-btn:hover,.apple-theme-btn:hover,.apple-pill:hover{background:var(--ui-surface-alt);color:var(--ui-ink)}")
+    css.push_str(".btn-ghost{background:transparent;border-color:transparent;color:var(--ui-ink)}.btn-ghost:hover{background:var(--ui-surface-alt);color:var(--ui-ink)}")
+    css.push_str(".btn-sm{min-height:36px;padding:0 14px;font-size:0.875rem}")
+    css.push_str(".ui-pill{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 10px;border-radius:var(--ui-radius-pill);border:1px solid var(--ui-neutral-line);background:var(--ui-neutral-bg);color:var(--ui-neutral-ink);font-size:0.8125rem;font-weight:600;line-height:1.25;white-space:nowrap}")
+    css.push_str(".ui-pill.is-info{background:var(--ui-info-bg);color:var(--ui-info-ink);border-color:var(--ui-info-line)}")
+    css.push_str(".ui-pill.is-success{background:var(--ui-ok-bg);color:var(--ui-ok-ink);border-color:var(--ui-ok-line)}")
+    css.push_str(".ui-pill.is-warning{background:var(--ui-warn-bg);color:var(--ui-warn-ink);border-color:var(--ui-warn-line)}")
+    css.push_str(".ui-pill.is-danger{background:var(--ui-danger-bg);color:var(--ui-danger-ink);border-color:var(--ui-danger-line)}")
+    css.push_str(".skip-link{position:absolute;left:-9999px;top:0;z-index:100;padding:10px 16px;border-radius:0 0 var(--ui-radius-sm) 0;background:var(--ui-accent);color:var(--ui-accent-ink);font-weight:600;text-decoration:none}.skip-link:focus-visible{left:0}")
     css.push_str("button,input,select,textarea,summary{font-family:inherit;font-size:1rem;min-height:44px}")
     css.push_str("input,select,textarea{padding:10px 14px;border-radius:var(--ui-radius-sm);border:1px solid var(--ui-border-strong);background:var(--ui-surface);color:var(--ui-ink)}")
 
@@ -326,6 +342,18 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(".apple-hero{padding:40px 0 28px;max-width:760px}")
     css.push_str(".apple-hero-lead{font-size:1.125rem;line-height:1.5;color:var(--ui-ink-2);max-width:60ch;margin:0}")
     css.push_str(".apple-card{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:24px;box-shadow:var(--ui-shadow);margin:0 0 20px}")
+    css.push_str(".apple-card-head{margin:0 0 12px}.apple-card-title{margin:0;font-size:1.15rem}.apple-card-sub{margin:4px 0 0;color:var(--ui-ink-2);font-size:0.9375rem}.apple-card-body{min-width:0}")
+    css.push_str(".apple-modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:20px}.apple-modal[hidden]{display:none!important}")
+    css.push_str(".apple-modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,0.52)}")
+    css.push_str(".apple-modal-dialog{position:relative;z-index:1;width:100%;max-width:540px;max-height:90vh;overflow-y:auto;background:var(--ui-surface-raised);border:1px solid var(--ui-border-strong);border-radius:var(--ui-radius);padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,0.24)}")
+    css.push_str(".apple-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}.apple-modal-title{margin:0;font-size:1.25rem}")
+    css.push_str(".apple-modal-close{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;border-radius:var(--ui-radius-pill);border:1px solid var(--ui-border-strong);background:var(--ui-surface);color:var(--ui-ink);font-size:1.25rem;line-height:1;cursor:pointer}.apple-modal-close:hover{background:var(--ui-surface-alt)}")
+    css.push_str(".apple-modal-body{min-width:0;color:var(--ui-ink)}")
+    css.push_str(".apple-footer{margin-top:48px;border-top:1px solid var(--ui-border);background:var(--ui-surface)}")
+    css.push_str(".apple-footer-inner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;max-width:var(--ui-max);margin:0 auto;padding:20px}")
+    css.push_str(".apple-footer-brand{font-weight:700;color:var(--ui-ink);font-size:0.9375rem}")
+    css.push_str(".apple-footer-links{display:flex;flex-wrap:wrap;gap:6px 14px}.apple-footer-link{display:inline-flex;align-items:center;min-height:44px;color:var(--ui-ink-2);text-decoration:none;font-size:0.875rem;font-weight:500}.apple-footer-link:hover{color:var(--ui-accent);text-decoration:underline}")
+    css.push_str(".apple-footer-note{margin:0;color:var(--ui-ink-2);font-size:0.8125rem;max-width:none}")
     css.push_str(".apple-dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:180px;padding:28px 20px;text-align:center;border-radius:var(--ui-radius);border:2px dashed var(--ui-border-strong);background:var(--ui-surface);color:var(--ui-ink-2);cursor:pointer;transition:border-color 160ms ease,background-color 160ms ease}")
     css.push_str(".apple-dropzone:hover,.apple-dropzone:focus-within,.apple-dropzone.is-dragover{border-color:var(--ui-accent);background:var(--ui-accent-tint);color:var(--ui-ink)}")
 
@@ -390,4 +418,76 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
 /// or outside click).
 pub fn theme_toggle_js() -> str {
     "(function(){var k='ui-web-theme',d=document,r=d.documentElement;function a(t){t==='light'||t==='dark'?r.setAttribute('data-theme',t):r.removeAttribute('data-theme')}function x(){d.querySelectorAll('.apple-nav-links.is-open').forEach(function(e){e.classList.remove('is-open')});d.querySelectorAll('[data-nav-toggle]').forEach(function(e){e.setAttribute('aria-expanded','false')})}try{a(localStorage.getItem(k))}catch(e){}d.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target:null,b=t&&t.closest('[data-theme-toggle]');if(b){var n=(r.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))==='dark'?'light':'dark';a(n);b.setAttribute('aria-pressed',n==='dark');try{localStorage.setItem(k,n)}catch(z){}return}var m=t&&t.closest('[data-nav-toggle]');if(m){var nv=m.closest('.apple-nav'),dr=(nv&&nv.querySelector('.apple-nav-links'))||d.getElementById('apple-nav-drawer');if(dr)m.setAttribute('aria-expanded',dr.classList.toggle('is-open'));return}if(!t||t.closest('.apple-nav-link')||!t.closest('.apple-nav'))x()});d.addEventListener('keydown',function(e){if(e.key==='Escape')x()})})();"
+}
+
+/// Escapes a string for safe inclusion inside a single- or double-quoted
+/// JavaScript literal embedded in an inline `<script>` element.
+priv fn js_escape(s: str) -> str {
+    let n = std.text.len(s)
+    let out = std.bytes.Bytes.new()
+    out.reserve(n)
+    for i in 0..n {
+        let b = std.text.byte(s, i)
+        if b == '\\' {
+            out.push_str("\\\\")
+        } else if b == '\'' {
+            out.push_str("\\'")
+        } else if b == '"' {
+            out.push_str("\\\"")
+        } else if b == '\n' {
+            out.push_str("\\n")
+        } else if b == '\r' {
+            out.push_str("\\r")
+        } else if b == '\t' {
+            out.push_str("\\t")
+        } else if b == '<' {
+            out.push_str("\\u003c")
+        } else if b == '>' {
+            out.push_str("\\u003e")
+        } else if b == '&' {
+            out.push_str("\\u0026")
+        } else if b < 32 {
+            out.push_str("\\u00")
+            out.push_hex(b.to_u64(), 2, .Lower)
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.into_str_lossy()
+}
+
+/// Emits a tiny inline anti-FOUC `<script>` for `<head>` that applies
+/// `html[data-theme]` before first paint using `localStorage[storage_key]`,
+/// falling back to `default_theme` (`"dark"` or `"light"`, defaulting to `"light"`).
+pub fn theme_init_script(storage_key: str, default_theme: str) -> str {
+    let key = if std.text.len(storage_key) > 0 { storage_key } else { "ui-web-theme" }
+    let def = if default_theme == "dark" { "dark" } else { "light" }
+    let out = std.bytes.Bytes.new()
+    out.push_str("<script>(function(){var k='")
+    out.push_str(js_escape(key))
+    out.push_str("',d='")
+    out.push_str(def)
+    out.push_str("',t='';try{t=localStorage.getItem(k)||''}catch(e){}if(t!=='dark'&&t!=='light')t=d;document.documentElement.setAttribute('data-theme',t)})();</script>")
+    out.into_str_lossy()
+}
+
+/// Emits a tiny inline `<script>` that binds a theme toggle click handler to
+/// `document.getElementById(button_id)` (or `[data-theme-toggle]` when empty),
+/// persists `"light"`/`"dark"` to `localStorage[storage_key]`, and updates
+/// `aria-pressed`.
+pub fn theme_toggle_script(storage_key: str, button_id: str) -> str {
+    let key = if std.text.len(storage_key) > 0 { storage_key } else { "ui-web-theme" }
+    let out = std.bytes.Bytes.new()
+    out.push_str("<script>(function(){var k='")
+    out.push_str(js_escape(key))
+    out.push_str("',r=document.documentElement,b=")
+    if std.text.len(button_id) > 0 {
+        out.push_str("document.getElementById('")
+        out.push_str(js_escape(button_id))
+        out.push_str("')")
+    } else {
+        out.push_str("document.querySelector('[data-theme-toggle]')")
+    }
+    out.push_str(";if(!b)return;function s(t){b.setAttribute('aria-pressed',t==='dark'?'true':'false')}s(r.getAttribute('data-theme')||'light');b.addEventListener('click',function(){var n=r.getAttribute('data-theme')==='dark'?'light':'dark';r.setAttribute('data-theme',n);s(n);try{localStorage.setItem(k,n)}catch(e){}})})();</script>")
+    out.into_str_lossy()
 }

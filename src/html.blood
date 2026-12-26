@@ -336,6 +336,191 @@ pub fn render_callout(kind: str, label: str, body: str) -> str {
     out.into_str_lossy()
 }
 
+/// Renders a single numbered step item shared by `render_step_list` and
+/// `render_guide_article`.
+priv fn render_step_item(pos: u64, step: GuideStep) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<li class=\"apple-step\"><span class=\"apple-step-num\" aria-hidden=\"true\">")
+    out.push_u64(pos)
+    out.push_str("</span><div class=\"apple-step-body\"><h3>")
+    out.push_str(html_escape(step.title))
+    out.push_str("</h3><p>")
+    out.push_str(html_escape(step.body))
+    out.push_str("</p>")
+    if std.text.len(step.tip) > 0 {
+        out.push_str("<p class=\"apple-step-tip\"><strong>Tip:</strong> ")
+        out.push_str(html_escape(step.tip))
+        out.push_str("</p>")
+    }
+    out.push_str("</div></li>")
+    out.into_str_lossy()
+}
+
+/// Renders a standalone numbered stepper list (`<ol class="apple-stepper">`).
+/// Returns `""` when `steps` is empty.
+pub fn render_step_list(steps: Vec<GuideStep>) -> str {
+    if steps.len() == 0 {
+        return ""
+    }
+    let out = std.bytes.Bytes.new()
+    out.push_str("<ol class=\"apple-stepper\">")
+    for i in 0..steps.len() {
+        out.push_str(render_step_item(i + 1, steps[i]))
+    }
+    out.push_str("</ol>")
+    out.into_str_lossy()
+}
+
+/// Renders a tinted status pill (`"neutral"`, `"info"`, `"success"`, `"warning"`,
+/// or `"danger"`) with >= 4.5:1 contrast in both light and dark modes.
+pub fn render_pill(label: str, tone: str) -> str {
+    let cls = if tone == "info" {
+        "is-info"
+    } else if tone == "success" {
+        "is-success"
+    } else if tone == "warning" {
+        "is-warning"
+    } else if tone == "danger" {
+        "is-danger"
+    } else {
+        "is-neutral"
+    }
+    let out = std.bytes.Bytes.new()
+    out.push_str("<span class=\"ui-pill ")
+    out.push_str(cls)
+    out.push_str("\">")
+    out.push_str(html_escape(label))
+    out.push_str("</span>")
+    out.into_str_lossy()
+}
+
+/// Renders an anchor button styled as `"primary"`, `"secondary"` (default), or
+/// `"ghost"`, optionally compact (`small = true`). URLs pass through `safe_href`.
+pub fn render_button(label: str, href: str, variant: str, small: bool) -> str {
+    let vcls = if variant == "primary" {
+        "btn-primary"
+    } else if variant == "ghost" {
+        "btn-ghost"
+    } else {
+        "btn-secondary"
+    }
+    let out = std.bytes.Bytes.new()
+    out.push_str("<a class=\"btn ")
+    out.push_str(vcls)
+    if small {
+        out.push_str(" btn-sm")
+    }
+    out.push_str("\" href=\"")
+    out.push_str(safe_href(href))
+    out.push_str("\">")
+    out.push_str(html_escape(label))
+    out.push_str("</a>")
+    out.into_str_lossy()
+}
+
+/// Renders an elevated surface card. `title` and `subtitle` are HTML-escaped;
+/// `body_html` is inserted verbatim for trusted, pre-escaped HTML fragments.
+pub fn render_card(title: str, subtitle: str, body_html: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<section class=\"apple-card\">")
+    if std.text.len(title) > 0 || std.text.len(subtitle) > 0 {
+        out.push_str("<div class=\"apple-card-head\">")
+        if std.text.len(title) > 0 {
+            out.push_str("<h2 class=\"apple-card-title\">")
+            out.push_str(html_escape(title))
+            out.push_str("</h2>")
+        }
+        if std.text.len(subtitle) > 0 {
+            out.push_str("<p class=\"apple-card-sub\">")
+            out.push_str(html_escape(subtitle))
+            out.push_str("</p>")
+        }
+        out.push_str("</div>")
+    }
+    out.push_str("<div class=\"apple-card-body\">")
+    out.push_str(body_html)
+    out.push_str("</div></section>")
+    out.into_str_lossy()
+}
+
+/// Renders an accessible modal dialog (`role="dialog" aria-modal="true" hidden`).
+/// `modal_id` and `title` are HTML-escaped; `body_html` is inserted verbatim
+/// for trusted, pre-escaped HTML fragments.
+pub fn render_modal(modal_id: str, title: str, body_html: str) -> str {
+    let safe_id = if std.text.len(modal_id) > 0 { html_escape(modal_id) } else { "modal" }
+    let out = std.bytes.Bytes.new()
+    out.push_str("<div id=\"")
+    out.push_str(safe_id)
+    out.push_str("\" class=\"apple-modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"")
+    out.push_str(safe_id)
+    out.push_str("-title\" hidden><div class=\"apple-modal-backdrop\" data-modal-close></div><div class=\"apple-modal-dialog\" role=\"document\"><div class=\"apple-modal-head\"><h2 id=\"")
+    out.push_str(safe_id)
+    out.push_str("-title\" class=\"apple-modal-title\">")
+    out.push_str(html_escape(title))
+    out.push_str("</h2><button type=\"button\" class=\"apple-modal-close\" data-modal-close aria-label=\"Close\">&times;</button></div><div class=\"apple-modal-body\">")
+    out.push_str(body_html)
+    out.push_str("</div></div></div>")
+    out.into_str_lossy()
+}
+
+/// Renders a minimal hairline-separated footer with brand label, optional safe
+/// navigation links, and optional secondary note.
+pub fn render_footer(brand: str, links: Vec<NavLink>, note: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<footer class=\"apple-footer\"><div class=\"apple-footer-inner\">")
+    out.push_str("<span class=\"apple-footer-brand\">")
+    out.push_str(html_escape(brand))
+    out.push_str("</span>")
+    if links.len() > 0 {
+        out.push_str("<nav class=\"apple-footer-links\" aria-label=\"Footer\">")
+        for i in 0..links.len() {
+            let link = links[i]
+            out.push_str("<a class=\"apple-footer-link\" href=\"")
+            out.push_str(safe_href(link.href))
+            out.push_str("\">")
+            out.push_str(html_escape(link.label))
+            out.push_str("</a>")
+        }
+        out.push_str("</nav>")
+    }
+    if std.text.len(note) > 0 {
+        out.push_str("<p class=\"apple-footer-note\">")
+        out.push_str(html_escape(note))
+        out.push_str("</p>")
+    }
+    out.push_str("</div></footer>")
+    out.into_str_lossy()
+}
+
+/// Renders a full HTML5 document shell embedding `css_stylesheet(theme)` and a
+/// keyboard skip-link. `title` and `description` are HTML-escaped;
+/// `head_extra_html` and `body_html` are inserted verbatim for trusted fragments.
+pub fn render_page_shell(
+    title: str,
+    description: str,
+    theme: ThemeConfig,
+    head_extra_html: str,
+    body_html: str,
+) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
+    out.push_str(html_escape(title))
+    out.push_str("</title>")
+    if std.text.len(description) > 0 {
+        out.push_str("<meta name=\"description\" content=\"")
+        out.push_str(html_escape(description))
+        out.push_str("\">")
+    }
+    out.push_str("<style>")
+    out.push_str(css_stylesheet(theme))
+    out.push_str("</style>")
+    out.push_str(head_extra_html)
+    out.push_str("</head><body><a class=\"skip-link\" href=\"#main-content\">Skip to content</a>")
+    out.push_str(body_html)
+    out.push_str("</body></html>")
+    out.into_str_lossy()
+}
+
 /// Renders the full editorial Apple-style guide article from a `GuideSpec`,
 /// including hero image, TL;DR block, numbered stepper, mid-article and bottom
 /// tool CTA cards, optional trusted `extra_html`, and collapsible `<details>` FAQs.
@@ -380,19 +565,7 @@ pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str
         out.push_str("<ol class=\"apple-stepper\">")
         for i in 0..spec.steps.len() {
             let step = spec.steps[i]
-            out.push_str("<li class=\"apple-step\"><span class=\"apple-step-num\" aria-hidden=\"true\">")
-            out.push_u64(i + 1)
-            out.push_str("</span><div class=\"apple-step-body\"><h3>")
-            out.push_str(html_escape(step.title))
-            out.push_str("</h3><p>")
-            out.push_str(html_escape(step.body))
-            out.push_str("</p>")
-            if std.text.len(step.tip) > 0 {
-                out.push_str("<p class=\"apple-step-tip\"><strong>Tip:</strong> ")
-                out.push_str(html_escape(step.tip))
-                out.push_str("</p>")
-            }
-            out.push_str("</div></li>")
+            out.push_str(render_step_item(i + 1, step))
             if has_cta && spec.steps.len() >= 2 && i + 1 == mid {
                 out.push_str("</ol>")
                 out.push_str(render_cta_card(
