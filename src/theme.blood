@@ -298,6 +298,8 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(".apple-nav-link{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:var(--ui-radius-pill);color:var(--ui-ink-2);text-decoration:none;font-size:0.9375rem;font-weight:500;transition:background-color 160ms ease,color 160ms ease}")
     css.push_str(".apple-nav-link:hover,.apple-nav-link.is-active{color:var(--ui-ink);background:var(--ui-surface-alt)}")
     css.push_str(".apple-nav-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}")
+    css.push_str(".apple-nav-toggle{display:none;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border-radius:var(--ui-radius-pill);border:1px solid var(--ui-border-strong);background:var(--ui-surface);color:var(--ui-ink);font-family:inherit;font-size:1.05rem;line-height:1;cursor:pointer;flex-shrink:0;transition:background-color 160ms ease,border-color 160ms ease}")
+    css.push_str(".apple-nav-toggle:hover{background:var(--ui-surface-alt)}")
 
     // Buttons & pills (44px min, 48px primary CTA)
     css.push_str(".btn,.btn-primary,.btn-secondary,.apple-auth-btn,.apple-theme-btn,.apple-pill{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 18px;border-radius:var(--ui-radius-pill);border:1px solid var(--ui-border-strong);background:var(--ui-surface);color:var(--ui-ink);font-family:inherit;font-size:0.95rem;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap;transition:background-color 160ms ease,border-color 160ms ease,transform 160ms ease}")
@@ -343,10 +345,12 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
 
     // Guide article, hero figure, TL;DR, stepper
     css.push_str(".apple-guide{max-width:780px;margin:0 auto;padding:28px 0 48px}")
-    css.push_str(".apple-guide-hero{margin:20px 0 28px;border-radius:var(--ui-radius);overflow:hidden;border:1px solid var(--ui-border);background:var(--ui-surface)}")
+    css.push_str(".apple-guide-hero{position:relative;margin:20px 0 28px;border-radius:var(--ui-radius);overflow:hidden;border:1px solid var(--ui-border);background:var(--ui-surface)}")
     css.push_str(".apple-guide-hero img{display:block;width:100%;height:auto}")
-    css.push_str("html[data-theme=\"dark\"] .apple-guide-hero img{filter:brightness(0.78) contrast(1.04)}")
-    css.push_str("@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]) .apple-guide-hero img{filter:brightness(0.78) contrast(1.04)}}")
+    css.push_str("html[data-theme=\"dark\"] .apple-guide-hero{background:#1C1C20;border-color:rgba(255,255,255,0.14)}")
+    css.push_str("html[data-theme=\"dark\"] .apple-guide-hero img{filter:brightness(0.74) contrast(1.06) saturate(1.06)}")
+    css.push_str("html[data-theme=\"dark\"] .apple-guide-hero::after{content:\"\";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 42px rgba(0,0,0,0.34),inset 0 0 0 1px rgba(255,255,255,0.08)}")
+    css.push_str("@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]) .apple-guide-hero{background:#1C1C20;border-color:rgba(255,255,255,0.14)}:root:not([data-theme=\"light\"]) .apple-guide-hero img{filter:brightness(0.74) contrast(1.06) saturate(1.06)}:root:not([data-theme=\"light\"]) .apple-guide-hero::after{content:\"\";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 42px rgba(0,0,0,0.34),inset 0 0 0 1px rgba(255,255,255,0.08)}}")
     css.push_str(".apple-tldr{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:20px 24px;margin:0 0 28px;box-shadow:var(--ui-shadow)}")
     css.push_str(".apple-tldr h2{font-size:1rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--ui-ink-2);margin:0 0 10px}")
     css.push_str(".apple-tldr ul{margin:0;padding-left:20px}.apple-tldr li{margin:0 0 6px}")
@@ -373,14 +377,17 @@ pub fn css_stylesheet(theme: ThemeConfig) -> str {
     css.push_str(".apple-table-wrap tr:last-child td{border-bottom:none}")
 
     // Mobile wrap-safe (360px) & reduced motion
-    css.push_str("@media (max-width:720px){.apple-nav-inner{padding:6px 12px;gap:4px 8px;min-height:48px}.apple-brand{order:1;min-height:38px;font-size:0.95rem}.apple-nav-actions{order:2;gap:6px}.apple-nav-links{order:3;flex:1 0 100%;flex-wrap:wrap;gap:2px 4px;padding-bottom:2px}.apple-nav-link{min-height:34px;padding:0 8px;font-size:0.84rem;white-space:nowrap}.apple-auth-btn,.apple-theme-btn{min-height:36px;padding:0 11px;font-size:0.82rem}.apple-card,.apple-cta-card,.apple-step,.apple-tldr{padding:18px}.apple-hero{padding:24px 0 18px}.apple-user-meta{display:none}}")
+    css.push_str("@media (max-width:720px){.apple-nav-inner{padding:6px 12px;gap:4px 8px;min-height:52px}.apple-brand{order:1;min-width:0;min-height:38px;font-size:0.92rem;gap:7px;overflow:hidden;text-overflow:ellipsis}.apple-brand-mark{width:26px;height:26px;font-size:0.82rem;border-radius:8px;flex-shrink:0}.apple-nav-actions{order:2;gap:5px;flex-wrap:nowrap;flex-shrink:0}.apple-nav-toggle{display:inline-flex}.apple-nav-links{order:3;display:none;flex:1 0 100%;flex-direction:column;align-items:stretch;width:100%;padding:8px 0 10px;gap:4px;border-top:1px solid var(--ui-border);margin-top:6px}.apple-nav-links.is-open{display:flex}.apple-nav-link{width:100%;min-height:44px;padding:0 14px;border-radius:var(--ui-radius-sm);font-size:0.95rem;white-space:nowrap}.apple-auth-btn,.apple-theme-btn{min-height:36px;padding:0 10px;font-size:0.8rem}.apple-card,.apple-cta-card,.apple-step,.apple-tldr{padding:18px}.apple-hero{padding:24px 0 18px}.apple-user-meta{display:none}}")
+    css.push_str("@media (max-width:400px){.apple-brand-mark{display:none}.apple-nav-inner{padding:6px 10px;gap:6px}}")
     css.push_str("@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important;scroll-behavior:auto !important;transform:none !important}}")
     css.into_str_lossy()
 }
 
-/// Tiny (<600 B) external JavaScript snippet that toggles `html[data-theme]`
-/// between `"light"` and `"dark"` via `localStorage` for any element matching
-/// `[data-theme-toggle]`, with zero inline event handlers.
+/// Tiny (<1200 B) external JavaScript snippet with zero inline event handlers.
+/// Toggles `html[data-theme]` between `"light"` and `"dark"` via `localStorage`
+/// for `[data-theme-toggle]`, and toggles `.is-open` / `aria-expanded` on the
+/// mobile navbar drawer for `[data-nav-toggle]` (closing on Escape, link click,
+/// or outside click).
 pub fn theme_toggle_js() -> str {
-    "(function(){var k='ui-web-theme',r=document.documentElement;function a(t){if(t==='light'||t==='dark'){r.setAttribute('data-theme',t)}else{r.removeAttribute('data-theme')}}try{a(localStorage.getItem(k))}catch(e){}document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e.target.closest('[data-theme-toggle]'):null;if(!b)return;var c=r.getAttribute('data-theme')||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),n=c==='dark'?'light':'dark';a(n);b.setAttribute('aria-pressed',n==='dark'?'true':'false');try{localStorage.setItem(k,n)}catch(x){}})})();"
+    "(function(){var k='ui-web-theme',d=document,r=d.documentElement;function a(t){t==='light'||t==='dark'?r.setAttribute('data-theme',t):r.removeAttribute('data-theme')}function x(){d.querySelectorAll('.apple-nav-links.is-open').forEach(function(e){e.classList.remove('is-open')});d.querySelectorAll('[data-nav-toggle]').forEach(function(e){e.setAttribute('aria-expanded','false')})}try{a(localStorage.getItem(k))}catch(e){}d.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target:null,b=t&&t.closest('[data-theme-toggle]');if(b){var n=(r.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))==='dark'?'light':'dark';a(n);b.setAttribute('aria-pressed',n==='dark');try{localStorage.setItem(k,n)}catch(z){}return}var m=t&&t.closest('[data-nav-toggle]');if(m){var nv=m.closest('.apple-nav'),dr=(nv&&nv.querySelector('.apple-nav-links'))||d.getElementById('apple-nav-drawer');if(dr)m.setAttribute('aria-expanded',dr.classList.toggle('is-open'));return}if(!t||t.closest('.apple-nav-link')||!t.closest('.apple-nav'))x()});d.addEventListener('keydown',function(e){if(e.key==='Escape')x()})})();"
 }

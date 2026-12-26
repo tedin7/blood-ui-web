@@ -213,7 +213,7 @@ pub fn render_navbar(theme: ThemeConfig, links: Vec<NavLink>, auth: AuthSlot) ->
     out.push_str(html_escape(theme.brand_name))
     out.push_str("</span></a>")
 
-    out.push_str("<div class=\"apple-nav-links\">")
+    out.push_str("<div class=\"apple-nav-links\" id=\"apple-nav-drawer\">")
     for i in 0..links.len() {
         let link = links[i]
         out.push_str("<a class=\"apple-nav-link")
@@ -253,6 +253,7 @@ pub fn render_navbar(theme: ThemeConfig, links: Vec<NavLink>, auth: AuthSlot) ->
             out.push_str("\">Sign out</a></div>")
         }
     }
+    out.push_str("<button type=\"button\" class=\"apple-nav-toggle\" data-nav-toggle aria-expanded=\"false\" aria-label=\"Menu\" aria-controls=\"apple-nav-drawer\"><span aria-hidden=\"true\">&#9776;</span></button>")
     out.push_str("</div></nav></header>")
     out.into_str_lossy()
 }

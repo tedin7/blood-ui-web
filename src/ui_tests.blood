@@ -99,7 +99,13 @@ test "css_stylesheet emits light, dark, accessibility, and preset tokens" {
     assert std.text.contains(css, ".apple-user-chip")
     assert std.text.contains(css, ".apple-saved-bar")
     assert std.text.contains(css, ".apple-table-wrap")
-    assert std.text.len(css) < 14000
+    assert std.text.contains(css, ".apple-nav-links.is-open")
+    assert std.text.contains(css, "html[data-theme=\"dark\"] .apple-guide-hero::after")
+    assert std.text.contains(css, ".apple-guide-hero::after")
+    assert std.text.contains(css, ".ui-meta time{white-space:nowrap}")
+    assert std.text.contains(css, ".apple-stepper{list-style:none;max-width:none;width:100%")
+    assert std.text.contains(css, "white-space:normal;overflow-wrap:break-word;vertical-align:top")
+    assert std.text.len(css) < 16000
 
     let indigo = css_stylesheet(apple_indigo("Indigo", "I"))
     let coral = css_stylesheet(apple_coral("Coral", "C"))
@@ -133,10 +139,14 @@ test "css_stylesheet rejects injected CSS color strings" {
 
 test "theme_toggle_js is small and has no inline handler markup" {
     let js = theme_toggle_js()
-    assert std.text.len(js) < 600
+    assert std.text.len(js) < 1200
     assert std.text.contains(js, "data-theme")
     assert std.text.contains(js, "localStorage")
     assert std.text.contains(js, "data-theme-toggle")
+    assert std.text.contains(js, "data-nav-toggle")
+    assert std.text.contains(js, "aria-expanded")
+    assert std.text.contains(js, "apple-nav-drawer")
+    assert std.text.contains(js, "Escape")
     assert !std.text.contains(js, "<script")
 }
 
@@ -149,6 +159,10 @@ test "render_navbar handles hidden, signed-out, and signed-in auth slots" {
     let hidden_html = render_navbar(theme, links, .Hidden)
     assert std.text.contains(hidden_html, "DocKit")
     assert std.text.contains(hidden_html, "aria-current=\"page\"")
+    assert std.text.contains(hidden_html, "id=\"apple-nav-drawer\"")
+    assert std.text.contains(hidden_html, "data-nav-toggle")
+    assert std.text.contains(hidden_html, "aria-expanded=\"false\"")
+    assert std.text.contains(hidden_html, "aria-controls=\"apple-nav-drawer\"")
     assert !std.text.contains(hidden_html, "apple-auth-btn")
     assert !std.text.contains(hidden_html, "apple-user-chip")
 
