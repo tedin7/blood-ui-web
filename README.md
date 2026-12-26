@@ -8,7 +8,7 @@ Independent project, not part of Blood.
 
 - **Distinct brand identity via `ThemeConfig`** — four WCAG-checked presets (`apple_blue`, `apple_indigo`, `apple_coral`, `apple_teal`) plus `custom_theme(...)` with automatic foreground ink contrast selection and CSS color token sanitization.
 - **Light & dark themes** — `@media (prefers-color-scheme: dark)` plus explicit `html[data-theme="dark"]` and `html[data-theme="light"]` overrides, avoiding pure black-on-white halation (`#161618` / `#1C1C1E` / `#2C2C2E` surfaces distinguished by lightness in dark mode, `#F5F5F7` / `#FFFFFF` / `#E8E8ED` in light mode).
-- **Legibility & ergonomics** — system SF Pro font stack, `16px` base size, `line-height: 1.55`, tight title tracking (`-0.025em`), `65ch` prose measure, `tabular-nums` on `.num`/`table`/`.metric`/`.kpi`, sticky frosted-glass navbar (`backdrop-filter: saturate(180%) blur(20px)`), `44px` minimum touch targets (`48px` primary pill CTA), accessible icon+label callouts (never color-only), responsive tables, and `prefers-reduced-motion: reduce`.
+- **Legibility & ergonomics** — system SF Pro font stack, `16px` base size, `line-height: 1.55`, tight title tracking (`-0.025em`), `65ch` prose measure, `tabular-nums` on `.num`/`table`/`.metric`/`.kpi`, sticky frosted-glass navbar (`backdrop-filter: saturate(180%) blur(20px)`) collapsing to a single-row drawer at `<=960px` and compact top bar (brand + theme + menu, moving auth into the drawer) at `<=640px`, fluid `.apple-grid` / `.apple-grid-2` / `.apple-grid-3`, `.apple-input` + CSP-safe CSS `select` chevron, `overflow-x: clip`, `44px` minimum touch targets (`48px` primary pill CTA), accessible icon+label callouts (never color-only), responsive tables, and `prefers-reduced-motion: reduce`.
 - **XSS-safe SSR helpers** — every dynamic field is escaped via `html_escape`, URLs pass through `safe_href` (rejecting `javascript:`, `data:`, `vbscript:`), and JSON-LD strings escape `<`, `>`, `&`, quotes, backslashes, and control bytes to prevent `</script>` breakout.
 - **Single-source-of-truth guides** — `render_guide_article` and `render_guide_jsonld` both consume the exact same `GuideSpec` struct to emit editorial HTML (hero, TL;DR, numbered stepper, mid-article + bottom CTA cards, `<details>` FAQ accordion) and matching `Article` + `HowTo` + `FAQPage` + `BreadcrumbList` JSON-LD with zero drift.
 - **Anti-FOUC & zero inline event handlers** — `theme_toggle_js()` returns bare JS for external `<script src=...>`, while `theme_init_script(storage_key, default_theme)` and `theme_toggle_script(storage_key, button_id)` emit inline `<script>` tags with JS-escaped parameters.
@@ -21,7 +21,7 @@ Independent project, not part of Blood.
 ## Install
 
 ```sh
-blood pkg add github:tedin7/blood-ui-web@v0.2.0 --name ui_web
+blood pkg add github:tedin7/blood-ui-web@v0.2.1 --name ui_web
 ```
 
 ## Quick Start

@@ -213,6 +213,32 @@ pub fn render_navbar(theme: ThemeConfig, links: Vec<NavLink>, auth: AuthSlot) ->
     out.push_str(html_escape(theme.brand_name))
     out.push_str("</span></a>")
 
+    let auth_buf = std.bytes.Bytes.new()
+    match auth {
+        .Hidden => {}
+        .SignInButton { href, label } => {
+            auth_buf.push_str("<a class=\"apple-auth-btn\" href=\"")
+            auth_buf.push_str(safe_href(href))
+            auth_buf.push_str("\">")
+            auth_buf.push_str(html_escape(label))
+            auth_buf.push_str("</a>")
+        }
+        .SignedIn { name, email, avatar_initial, saved_count, logout_href } => {
+            auth_buf.push_str("<div class=\"apple-user-chip\" title=\"")
+            auth_buf.push_str(html_escape(email))
+            auth_buf.push_str("\"><span class=\"apple-avatar\" aria-hidden=\"true\">")
+            auth_buf.push_str(html_escape(avatar_initial))
+            auth_buf.push_str("</span><span class=\"apple-user-meta\"><span class=\"apple-user-name\">")
+            auth_buf.push_str(html_escape(name))
+            auth_buf.push_str("</span><span class=\"apple-user-sub num\">")
+            auth_buf.push_i64(saved_count)
+            auth_buf.push_str(" saved</span></span><a class=\"apple-logout\" href=\"")
+            auth_buf.push_str(safe_href(logout_href))
+            auth_buf.push_str("\">Sign out</a></div>")
+        }
+    }
+    let auth_html = auth_buf.into_str_lossy()
+
     out.push_str("<div class=\"apple-nav-links\" id=\"apple-nav-drawer\">")
     for i in 0..links.len() {
         let link = links[i]
@@ -226,32 +252,17 @@ pub fn render_navbar(theme: ThemeConfig, links: Vec<NavLink>, auth: AuthSlot) ->
         out.push_str(html_escape(link.label))
         out.push_str("</a>")
     }
+    if std.text.len(auth_html) > 0 {
+        out.push_str("<div class=\"apple-nav-drawer-auth\">")
+        out.push_str(auth_html)
+        out.push_str("</div>")
+    }
     out.push_str("</div>")
 
     out.push_str("<div class=\"apple-nav-actions\">")
     out.push_str("<button type=\"button\" class=\"apple-theme-btn\" data-theme-toggle aria-label=\"Toggle color theme\" aria-pressed=\"false\">Theme</button>")
-    match auth {
-        .Hidden => {}
-        .SignInButton { href, label } => {
-            out.push_str("<a class=\"apple-auth-btn\" href=\"")
-            out.push_str(safe_href(href))
-            out.push_str("\">")
-            out.push_str(html_escape(label))
-            out.push_str("</a>")
-        }
-        .SignedIn { name, email, avatar_initial, saved_count, logout_href } => {
-            out.push_str("<div class=\"apple-user-chip\" title=\"")
-            out.push_str(html_escape(email))
-            out.push_str("\"><span class=\"apple-avatar\" aria-hidden=\"true\">")
-            out.push_str(html_escape(avatar_initial))
-            out.push_str("</span><span class=\"apple-user-meta\"><span class=\"apple-user-name\">")
-            out.push_str(html_escape(name))
-            out.push_str("</span><span class=\"apple-user-sub num\">")
-            out.push_i64(saved_count)
-            out.push_str(" saved</span></span><a class=\"apple-logout\" href=\"")
-            out.push_str(safe_href(logout_href))
-            out.push_str("\">Sign out</a></div>")
-        }
+    if std.text.len(auth_html) > 0 {
+        out.push_str(auth_html)
     }
     out.push_str("<button type=\"button\" class=\"apple-nav-toggle\" data-nav-toggle aria-expanded=\"false\" aria-label=\"Menu\" aria-controls=\"apple-nav-drawer\"><span aria-hidden=\"true\">&#9776;</span></button>")
     out.push_str("</div></nav></header>")

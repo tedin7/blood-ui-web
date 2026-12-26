@@ -114,7 +114,16 @@ test "css_stylesheet emits light, dark, accessibility, and preset tokens" {
     assert std.text.contains(css, ".apple-modal-dialog")
     assert std.text.contains(css, ".apple-footer")
     assert std.text.contains(css, ".skip-link")
-    assert std.text.len(css) < 20000
+    assert std.text.contains(css, "overflow-x:clip")
+    assert std.text.contains(css, "width:fit-content")
+    assert std.text.contains(css, "text-overflow:ellipsis")
+    assert std.text.contains(css, "appearance:none")
+    assert std.text.contains(css, "@media (max-width:960px)")
+    assert std.text.contains(css, "@media (max-width:640px)")
+    assert !std.text.contains(css, ".apple-brand-mark{display:none}")
+    assert std.text.contains(css, ".apple-grid-2")
+    assert std.text.contains(css, ".apple-grid-3")
+    assert std.text.len(css) < 24000
 
     let indigo = css_stylesheet(apple_indigo("Indigo", "I"))
     let coral = css_stylesheet(apple_coral("Coral", "C"))
@@ -174,9 +183,12 @@ test "render_navbar handles hidden, signed-out, and signed-in auth slots" {
     assert std.text.contains(hidden_html, "aria-controls=\"apple-nav-drawer\"")
     assert !std.text.contains(hidden_html, "apple-auth-btn")
     assert !std.text.contains(hidden_html, "apple-user-chip")
+    assert !std.text.contains(hidden_html, "apple-nav-drawer-auth")
 
     let out_html = render_navbar(theme, links, .SignInButton { href: "/login", label: "Sign in" })
     assert std.text.contains(out_html, "class=\"apple-auth-btn\"")
+    assert std.text.contains(out_html, "class=\"apple-nav-drawer-auth\"")
+    assert std.text.count(out_html, "class=\"apple-auth-btn\"") == 2
     assert std.text.contains(out_html, "href=\"/login\"")
     assert std.text.contains(out_html, ">Sign in</a>")
 
@@ -192,6 +204,8 @@ test "render_navbar handles hidden, signed-out, and signed-in auth slots" {
         },
     )
     assert std.text.contains(in_html, "class=\"apple-user-chip\"")
+    assert std.text.contains(in_html, "class=\"apple-nav-drawer-auth\"")
+    assert std.text.count(in_html, "class=\"apple-user-chip\"") == 2
     assert std.text.contains(in_html, "Elena")
     assert std.text.contains(in_html, "elena@example.org")
     assert std.text.contains(in_html, "7 saved")
