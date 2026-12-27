@@ -33,6 +33,44 @@ pub struct GuideFaq {
     pub answer: str
 }
 
+/// Localized chrome strings for `render_guide_article_localized`.
+@derive(Eq, Show)
+pub struct GuideLabels {
+    pub min_read: str
+    pub updated_prefix: str
+    pub tldr_heading: str
+    pub tip_prefix: str
+    pub mid_cta_eyebrow: str
+    pub bottom_cta_eyebrow: str
+    pub faq_heading: str
+}
+
+/// Default English editorial labels for `render_guide_article`.
+pub fn guide_labels_en() -> GuideLabels {
+    GuideLabels {
+        min_read: "min read"
+        updated_prefix: "Updated"
+        tldr_heading: "Key takeaways"
+        tip_prefix: "Tip:"
+        mid_cta_eyebrow: "Try the tool"
+        bottom_cta_eyebrow: "Ready to apply this?"
+        faq_heading: "Frequently asked questions"
+    }
+}
+
+/// Italian editorial labels for Italian utility hubs and guides.
+pub fn guide_labels_it() -> GuideLabels {
+    GuideLabels {
+        min_read: "min di lettura"
+        updated_prefix: "Aggiornato il"
+        tldr_heading: "In sintesi"
+        tip_prefix: "Consiglio:"
+        mid_cta_eyebrow: "Prova lo strumento"
+        bottom_cta_eyebrow: "Pronto a provarlo?"
+        faq_heading: "Domande frequenti"
+    }
+}
+
 /// Single source of truth for both the SSR HTML guide article and its matching
 /// Schema.org `Article` + `HowTo` + `FAQPage` + `BreadcrumbList` JSON-LD.
 ///
@@ -349,7 +387,7 @@ pub fn render_callout(kind: str, label: str, body: str) -> str {
 
 /// Renders a single numbered step item shared by `render_step_list` and
 /// `render_guide_article`.
-priv fn render_step_item(pos: u64, step: GuideStep) -> str {
+priv fn render_step_item_with_tip(pos: u64, step: GuideStep, tip_prefix: str) -> str {
     let out = std.bytes.Bytes.new()
     out.push_str("<li class=\"apple-step\"><span class=\"apple-step-num\" aria-hidden=\"true\">")
     out.push_u64(pos)
@@ -359,7 +397,10 @@ priv fn render_step_item(pos: u64, step: GuideStep) -> str {
     out.push_str(html_escape(step.body))
     out.push_str("</p>")
     if std.text.len(step.tip) > 0 {
-        out.push_str("<p class=\"apple-step-tip\"><strong>Tip:</strong> ")
+        let prefix = if std.text.len(tip_prefix) > 0 { tip_prefix } else { "Tip:" }
+        out.push_str("<p class=\"apple-step-tip\"><strong>")
+        out.push_str(html_escape(prefix))
+        out.push_str("</strong> ")
         out.push_str(html_escape(step.tip))
         out.push_str("</p>")
     }
@@ -370,13 +411,18 @@ priv fn render_step_item(pos: u64, step: GuideStep) -> str {
 /// Renders a standalone numbered stepper list (`<ol class="apple-stepper">`).
 /// Returns `""` when `steps` is empty.
 pub fn render_step_list(steps: Vec<GuideStep>) -> str {
+    render_step_list_with_tip(steps, "Tip:")
+}
+
+/// Renders a standalone numbered stepper list with a localized tip prefix.
+pub fn render_step_list_with_tip(steps: Vec<GuideStep>, tip_prefix: str) -> str {
     if steps.len() == 0 {
         return ""
     }
     let out = std.bytes.Bytes.new()
     out.push_str("<ol class=\"apple-stepper\">")
     for i in 0..steps.len() {
-        out.push_str(render_step_item(i + 1, steps[i]))
+        out.push_str(render_step_item_with_tip(i + 1, steps[i], tip_prefix))
     }
     out.push_str("</ol>")
     out.into_str_lossy()
@@ -503,18 +549,29 @@ pub fn render_footer(brand: str, links: Vec<NavLink>, note: str) -> str {
     out.into_str_lossy()
 }
 
-/// Renders a full HTML5 document shell embedding `css_stylesheet(theme)` and a
-/// keyboard skip-link. `title` and `description` are HTML-escaped;
-/// `head_extra_html` and `body_html` are inserted verbatim for trusted fragments.
-pub fn render_page_shell(
+/// Document language and keyboard skip-link label for `render_page_shell_lang`.
+@derive(Eq, Show)
+pub struct ShellLocale {
+    pub lang: str
+    pub skip_label: str
+}
+
+/// Renders a full HTML5 document shell with configurable `lang` attribute and
+/// skip-link label, embedding `css_stylesheet(theme)`.
+pub fn render_page_shell_lang(
+    locale: ShellLocale,
     title: str,
     description: str,
     theme: ThemeConfig,
     head_extra_html: str,
     body_html: str,
 ) -> str {
+    let safe_lang = if std.text.len(locale.lang) > 0 { html_escape(locale.lang) } else { "en" }
+    let safe_skip = if std.text.len(locale.skip_label) > 0 { html_escape(locale.skip_label) } else { "Skip to content" }
     let out = std.bytes.Bytes.new()
-    out.push_str("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
+    out.push_str("<!DOCTYPE html><html lang=\"")
+    out.push_str(safe_lang)
+    out.push_str("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
     out.push_str(html_escape(title))
     out.push_str("</title>")
     if std.text.len(description) > 0 {
@@ -526,16 +583,42 @@ pub fn render_page_shell(
     out.push_str(css_stylesheet(theme))
     out.push_str("</style>")
     out.push_str(head_extra_html)
-    out.push_str("</head><body><a class=\"skip-link\" href=\"#main-content\">Skip to content</a>")
+    out.push_str("</head><body><a class=\"skip-link\" href=\"#main-content\">")
+    out.push_str(safe_skip)
+    out.push_str("</a>")
     out.push_str(body_html)
     out.push_str("</body></html>")
     out.into_str_lossy()
 }
 
-/// Renders the full editorial Apple-style guide article from a `GuideSpec`,
-/// including hero image, TL;DR block, numbered stepper, mid-article and bottom
-/// tool CTA cards, optional trusted `extra_html`, and collapsible `<details>` FAQs.
-pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str) -> str {
+/// Renders a full HTML5 document shell embedding `css_stylesheet(theme)` and a
+/// keyboard skip-link. `title` and `description` are HTML-escaped;
+/// `head_extra_html` and `body_html` are inserted verbatim for trusted fragments.
+pub fn render_page_shell(
+    title: str,
+    description: str,
+    theme: ThemeConfig,
+    head_extra_html: str,
+    body_html: str,
+) -> str {
+    render_page_shell_lang(
+        ShellLocale { lang: "en", skip_label: "Skip to content" },
+        title,
+        description,
+        theme,
+        head_extra_html,
+        body_html,
+    )
+}
+
+/// Renders the full editorial Apple-style guide article from a `GuideSpec` with
+/// localized chrome labels (`guide_labels_en()`, `guide_labels_it()`, or custom).
+pub fn render_guide_article_localized(
+    spec: GuideSpec,
+    canonical_url: str,
+    brand_name: str,
+    labels: GuideLabels,
+) -> str {
     let out = std.bytes.Bytes.new()
     out.push_str("<article class=\"apple-guide\" data-canonical=\"")
     out.push_str(safe_href(canonical_url))
@@ -546,9 +629,13 @@ pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str
     out.push_str(html_escape(brand_name))
     out.push_str("</span> · <span class=\"num\">")
     out.push_i64(spec.reading_min)
-    out.push_str(" min read</span> · <time datetime=\"")
+    out.push_str(" ")
+    out.push_str(html_escape(labels.min_read))
+    out.push_str("</span> · <time datetime=\"")
     out.push_str(html_escape(spec.updated_iso))
-    out.push_str("\">Updated ")
+    out.push_str("\">")
+    out.push_str(html_escape(labels.updated_prefix))
+    out.push_str(" ")
     out.push_str(html_escape(spec.updated_iso))
     out.push_str("</time></p>")
 
@@ -561,7 +648,11 @@ pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str
     }
 
     if spec.tldr.len() > 0 {
-        out.push_str("<section class=\"apple-tldr\" aria-label=\"Key takeaways\"><h2>Key takeaways</h2><ul>")
+        out.push_str("<section class=\"apple-tldr\" aria-label=\"")
+        out.push_str(html_escape(labels.tldr_heading))
+        out.push_str("\"><h2>")
+        out.push_str(html_escape(labels.tldr_heading))
+        out.push_str("</h2><ul>")
         for i in 0..spec.tldr.len() {
             out.push_str("<li>")
             out.push_str(html_escape(spec.tldr[i]))
@@ -576,11 +667,11 @@ pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str
         out.push_str("<ol class=\"apple-stepper\">")
         for i in 0..spec.steps.len() {
             let step = spec.steps[i]
-            out.push_str(render_step_item(i + 1, step))
+            out.push_str(render_step_item_with_tip(i + 1, step, labels.tip_prefix))
             if has_cta && spec.steps.len() >= 2 && i + 1 == mid {
                 out.push_str("</ol>")
                 out.push_str(render_cta_card(
-                    "Try the tool",
+                    labels.mid_cta_eyebrow,
                     spec.tool_cta_title,
                     spec.tool_cta_desc,
                     spec.tool_cta_label,
@@ -604,7 +695,7 @@ pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str
 
     if has_cta {
         out.push_str(render_cta_card(
-            "Ready to apply this?",
+            labels.bottom_cta_eyebrow,
             spec.tool_cta_title,
             spec.tool_cta_desc,
             spec.tool_cta_label,
@@ -613,7 +704,9 @@ pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str
     }
 
     if spec.faqs.len() > 0 {
-        out.push_str("<section class=\"apple-faq-section\"><h2>Frequently asked questions</h2>")
+        out.push_str("<section class=\"apple-faq-section\"><h2>")
+        out.push_str(html_escape(labels.faq_heading))
+        out.push_str("</h2>")
         for i in 0..spec.faqs.len() {
             let faq = spec.faqs[i]
             out.push_str("<details class=\"apple-faq\"><summary>")
@@ -627,6 +720,13 @@ pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str
 
     out.push_str("</article>")
     out.into_str_lossy()
+}
+
+/// Renders the full editorial Apple-style guide article from a `GuideSpec`,
+/// including hero image, TL;DR block, numbered stepper, mid-article and bottom
+/// tool CTA cards, optional trusted `extra_html`, and collapsible `<details>` FAQs.
+pub fn render_guide_article(spec: GuideSpec, canonical_url: str, brand_name: str) -> str {
+    render_guide_article_localized(spec, canonical_url, brand_name, guide_labels_en())
 }
 
 /// Emits a `<script type="application/ld+json">` `@graph` containing `Article`,
