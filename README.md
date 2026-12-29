@@ -1,5 +1,7 @@
 # blood-ui-web
 
+[![BloodPkg](https://bloodpkg.org/badge/tedin7/blood-ui-web.svg)](https://bloodpkg.org/pkg/tedin7/blood-ui-web/)
+
 Pure-Blood Apple-inspired SSR web design system with WCAG-verified light and dark themes, cognitive-ergonomics layout primitives, XSS-safe HTML component helpers, and drift-free `GuideSpec` HTML + Schema.org JSON-LD generation.
 
 Independent project, not part of Blood.
