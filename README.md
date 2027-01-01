@@ -19,6 +19,15 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
 </p>
 
+<p align="center">
+  <a href="https://tedin7.github.io/vetro/">
+    <picture>
+      <source srcset="site/demo.webp" type="image/webp">
+      <img src="site/headline.png" width="800" alt="vetro live demo preview">
+    </picture>
+  </a>
+</p>
+
 Pure-Blood Apple-inspired SSR web design system (`ui_web`) with WCAG-verified light and dark themes, cognitive-ergonomics layout primitives, XSS-safe HTML component helpers, and drift-free `GuideSpec` HTML + Schema.org JSON-LD generation.
 
 Independent project, not part of Blood. Built with AI assistance.
