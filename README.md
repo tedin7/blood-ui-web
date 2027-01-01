@@ -1,6 +1,9 @@
 # vetro
 
+[![CI](https://github.com/tedin7/vetro/actions/workflows/ci.yml/badge.svg)](https://github.com/tedin7/vetro/actions/workflows/ci.yml)
 [![BloodPkg](https://bloodpkg.org/badge/tedin7/vetro.svg)](https://bloodpkg.org/pkg/tedin7/vetro/)
+
+[Roadmap](docs/ROADMAP.md) · [Join with an agent](JOIN.md) · [Contributing](CONTRIBUTING.md) · [llms.txt](llms.txt)
 
 Pure-Blood Apple-inspired SSR web design system with WCAG-verified light and dark themes, cognitive-ergonomics layout primitives, XSS-safe HTML component helpers, and drift-free `GuideSpec` HTML + Schema.org JSON-LD generation.
 

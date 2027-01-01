@@ -1,0 +1,41 @@
+# vetro
+
+> Pure-Blood (`caps: []`) Apple-inspired SSR web design system with WCAG-verified light/dark themes, XSS-safe HTML components, and drift-free `GuideSpec` HTML + Schema.org JSON-LD helpers.
+
+## Package
+
+- Repo: https://github.com/tedin7/vetro
+- Package name: `ui_web` (`v0.2.1`)
+- Capabilities: `caps: []` (zero I/O, zero FFI, zero `unsafe`, zero external dependencies)
+- License: MIT
+- Toolchain: Blood `0.0.28`
+
+## Install
+
+```sh
+blood pkg add github:tedin7/vetro@v0.2.1 --name ui_web
+```
+
+## Key API
+
+- `src/theme.blood`: `ThemeConfig`, `apple_blue`, `apple_indigo`, `apple_coral`, `apple_teal`, `custom_theme`, `css_stylesheet(theme)`, `theme_toggle_js()`, `theme_init_script(storage_key, default_theme)`, `theme_toggle_script(storage_key, button_id)`
+- `src/html.blood`: `html_escape(s)`, `safe_href(raw)`, `NavLink`, `AuthSlot`, `GuideStep`, `GuideFaq`, `GuideLabels`, `guide_labels_en()`, `guide_labels_it()`, `GuideSpec`, `render_navbar`, `render_hero`, `render_cta_card`, `render_callout`, `render_pill`, `render_button`, `render_card`, `render_step_list`, `render_modal`, `render_footer`, `render_page_shell`, `render_saved_bar`, `render_guide_article`, `render_guide_jsonld`
+
+## Security Note
+
+Verbatim HTML slots (`extra_html`, `body_html`, `head_extra_html`) are inserted unescaped for pre-sanitized fragments; never pass untrusted user input into them.
+
+## Development
+
+```sh
+blood check --all-errors
+blood lint
+BLOOD_NO_VERDICT_CACHE=1 blood test
+```
+
+## Docs
+
+- [JOIN.md](JOIN.md): coding-agent onboarding and contributor workflow
+- [docs/ROADMAP.md](docs/ROADMAP.md): current features and roadmap
+- [CONTRIBUTING.md](CONTRIBUTING.md): contribution guidelines and PR checklist
+- [README.md](README.md): full feature overview and API reference
